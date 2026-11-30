@@ -33,7 +33,7 @@ from app.models.parq_tarifa  import ParqTarifa         # noqa: F401
 from app.models.parq_pago    import ParqPago           # noqa: F401
 from app.models.parq_salida  import ParqSalida         # noqa: F401
 from app.models.parq_cierre  import ParqCierre         # noqa: F401
-from app.models.disponibilidad import DispSede, DispDia  # noqa: F401
+from app.models.disponibilidad import DispSede, DispDia, DispCarga, DispAlias  # noqa: F401
 from app.routes.auth import auth
 from app.routes.dashboard import dashboard
 from app.routes.coordinador import coordinador
@@ -82,6 +82,8 @@ _MIGRACIONES = [
     "ALTER TABLE horas_extras ADD COLUMN IF NOT EXISTS aprobado_director_id INTEGER REFERENCES users(id)",
     "ALTER TABLE horas_extras ADD COLUMN IF NOT EXISTS fecha_aprob_director TIMESTAMP",
     "ALTER TABLE horas_extras ADD COLUMN IF NOT EXISTS obs_director TEXT",
+    # Disponibilidad: vínculo del día con la carga validada
+    "ALTER TABLE disp_dias ADD COLUMN IF NOT EXISTS carga_id INTEGER",
 ]
 
 _SUPERVISORES_SEED = [

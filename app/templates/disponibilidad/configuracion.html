@@ -34,6 +34,35 @@
     </div>
   </div>
 
+  <div class="pq-card" style="margin-bottom:16px;">
+    <div class="pq-card-header"><i class="bi bi-magic" style="color:#6d28d9;"></i>
+      <span class="pq-card-title">Correcciones de código guardadas</span>
+      <span class="dp-muted" style="margin-left:auto;">Se aplican solas en cada carga nueva</span></div>
+    {% if alias %}
+    <div class="pq-table-wrap">
+      <table class="pq-table">
+        <thead><tr><th>Cuando venga</th><th>Usar código</th><th>Guardada por</th><th></th></tr></thead>
+        {% for a in alias %}
+        <tr>
+          <td><code>{{ a.ejemplo or a.origen }}</code></td>
+          <td style="font-weight:700;">{{ a.codigo }}</td>
+          <td class="dp-muted">{{ a.creado_por or '—' }} · {{ a.creado_en.strftime('%d/%m/%Y') if a.creado_en else '' }}</td>
+          <td style="text-align:right;">
+            <form method="post" action="{{ url_for('disponibilidad.eliminar_alias', alias_id=a.id) }}"
+                  onsubmit="return confirm('¿Eliminar esta corrección guardada?');">
+              <button class="btn btn-danger btn-sm"><i class="bi bi-trash"></i></button>
+            </form>
+          </td>
+        </tr>
+        {% endfor %}
+      </table>
+    </div>
+    {% else %}
+    <div class="pq-card-body dp-muted">Aún no hay correcciones guardadas. Se crean al confirmar una carga
+      con códigos corregidos y la opción "Recordar" activa.</div>
+    {% endif %}
+  </div>
+
   <div class="pq-card">
     <div class="pq-card-header"><i class="bi bi-calendar-event" style="color:#a16207;"></i>
       <span class="pq-card-title">Festivos de Colombia {{ anio }} (medio día de operación)</span></div>

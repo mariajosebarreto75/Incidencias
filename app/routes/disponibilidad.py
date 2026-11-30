@@ -5,15 +5,15 @@ validación cruzada y cálculo del indicador diario y mensual.
 import io
 import json
 from calendar import monthrange
-from datetime import date
+from datetime import date, datetime, timedelta
 
 import pandas as pd
 from flask import (Blueprint, render_template, request, redirect, url_for,
-                   flash, abort, send_file)
+                   flash, abort, send_file, jsonify)
 from flask_login import login_required, current_user
 
 from app.extensions import db
-from app.models.disponibilidad import DispSede, DispDia
+from app.models.disponibilidad import DispSede, DispDia, DispCarga, DispAlias
 from app.services import disponibilidad_service as ds
 
 disp_bp = Blueprint("disponibilidad", __name__, url_prefix="/disponibilidad")
@@ -118,6 +118,7 @@ def dashboard():
 @disp_bp.route("/cargar", methods=["GET", "POST"])
 @login_required
 def cargar():
+    """Sube los 3 archivos, los lee y abre la pantalla de validación (aún no guarda el día)."""
     _require("disponibilidad.cargar")
     if request.method == "GET":
         return render_template("disponibilidad/cargar.html", contratados=_contratados(),
@@ -137,18 +138,15 @@ def cargar():
             flash(f"El archivo de {etiquetas[clave]} debe ser Excel (.xlsx).", "danger")
             return redirect(url_for("disponibilidad.cargar"))
 
-    tipo_forzado = request.form.get("tipo_dia", "auto")
-
     # 1. Exportes de las sedes
-    leidos = {}
+    exportes, fechas = {}, {}
     for s in ds.SEDES:
         try:
-            leidos[s] = ds.leer_exporte_sede(io.BytesIO(archivos[s].read()))
+            fechas[s], exportes[s] = ds.leer_exporte_sede(io.BytesIO(archivos[s].read()))
         except ds.ArchivoInvalido as e:
             flash(f"Archivo de {etiquetas[s]}: {e}.", "danger")
             return redirect(url_for("disponibilidad.cargar"))
 
-    fechas = {s: leidos[s][0] for s in ds.SEDES}
     if len(set(fechas.values())) > 1:
         detalle = ", ".join(f"{etiquetas[s]} {f.strftime('%d/%m/%Y')}" for s, f in fechas.items())
         flash(f"Los exportes son de fechas distintas ({detalle}). Deben ser del mismo día.", "danger")
@@ -157,14 +155,15 @@ def cargar():
 
     # 2. Plan NEO de esa fecha
     try:
-        plan, info_plan = ds.leer_plan_neo(io.BytesIO(archivos["NEO"].read()), fecha)
+        filas_plan = ds.leer_plan_neo(io.BytesIO(archivos["NEO"].read()), fecha)
     except ds.ArchivoInvalido as e:
         flash(f"Plan Diario NEO: {e}.", "danger")
         return redirect(url_for("disponibilidad.cargar"))
 
     # 3. ¿Se subió un archivo en el botón equivocado?
+    plan_auto = ds.plan_por_sede_auto(filas_plan)
     for s in ds.SEDES:
-        otra = ds.detectar_sede_cruzada(s, leidos[s][1], plan)
+        otra = ds.detectar_sede_cruzada(s, exportes[s], plan_auto)
         if otra:
             flash(f"El archivo subido en el botón {etiquetas[s]} parece ser de {etiquetas[otra]} "
                   f"(sus recursos coinciden con el plan de {etiquetas[otra]}). Revisa los archivos.",
@@ -174,22 +173,132 @@ def cargar():
     # 4. Recursos contratados (si una sede no está configurada se toma el Plan NEO)
     for s in ds.SEDES:
         if not DispSede.query.filter_by(sede=s).first():
-            db.session.add(DispSede(sede=s, recursos_contratados=len(plan[s]),
+            db.session.add(DispSede(sede=s, recursos_contratados=len(plan_auto[s]),
                                     actualizado_por=current_user.nombre_completo))
             flash(f"{etiquetas[s]} no tenía recursos contratados configurados; se tomaron "
-                  f"{len(plan[s])} recursos {ds.PREFIJO_INDICADOR} del Plan NEO. "
-                  f"Ajústalos en Configuración si no es correcto.",
-                  "warning")
-    db.session.flush()
-    contratados = _contratados()
+                  f"{len(plan_auto[s])} recursos {ds.PREFIJO_INDICADOR} del Plan NEO. "
+                  f"Ajústalos en Configuración si no es correcto.", "warning")
 
-    # 5. Calcular y guardar (si la fecha ya existía, se reemplaza)
+    # 5. Borrador de la carga (los borradores sin confirmar de más de 7 días se limpian)
+    DispCarga.query.filter(DispCarga.estado == "borrador",
+                           DispCarga.creado_en < datetime.now() - timedelta(days=7)).delete()
+    carga = DispCarga(
+        fecha=fecha, estado="borrador",
+        tipo_dia=request.form.get("tipo_dia", "auto"),
+        datos_json=json.dumps({"fecha": fecha.isoformat(), "exportes": exportes, "plan": filas_plan},
+                              ensure_ascii=False),
+        archivos_json=json.dumps({k: f.filename[:255] for k, f in archivos.items()}, ensure_ascii=False),
+        creado_por=current_user.nombre_completo,
+    )
+    db.session.add(carga)
+    db.session.commit()
+    return redirect(url_for("disponibilidad.validar", carga_id=carga.id))
+
+
+# ── VALIDACIÓN EN VIVO ───────────────────────────────────────────────────────
+
+def _alias():
+    return {a.origen: a.codigo for a in DispAlias.query.all()}
+
+
+def _correcciones_de(payload) -> dict:
+    """Limpia las correcciones que llegan del navegador."""
+    limpias = {}
+    for key, val in (payload or {}).items():
+        if not isinstance(val, dict) or "|" not in key:
+            continue
+        codigo = ds.normalizar_recurso(val.get("codigo")) if val.get("codigo") else None
+        excluir = bool(val.get("excluir"))
+        if codigo or excluir:
+            limpias[key[:300]] = {"codigo": codigo, "excluir": excluir}
+    return limpias
+
+
+def _tipo_valido(tipo):
+    return tipo if tipo in ("auto", "completo", "medio") else "auto"
+
+
+def _resultado_json(r):
+    """Versión liviana del cálculo para la pantalla (sin el detalle por recurso)."""
+    sedes = {}
+    for s, v in r["sedes"].items():
+        sedes[s] = {k: v[k] for k in ("tipo_dia", "motivo_dia", "factor", "recursos_contratados",
+                                       "recursos_esperados", "recursos_plan_neo",
+                                       "recursos_trabajaron", "disponibilidad", "alertas")}
+        sedes[s]["resumen"] = v["resumen"]
+    return {"fecha": r["fecha"], "sedes": sedes, "catalogo": r["catalogo"],
+            "total_problemas": r["total_problemas"]}
+
+
+def _get_carga(carga_id):
+    carga = db.session.get(DispCarga, carga_id)
+    if not carga:
+        abort(404)
+    return carga
+
+
+@disp_bp.route("/validar/<int:carga_id>")
+@login_required
+def validar(carga_id):
+    _require("disponibilidad.cargar")
+    carga = _get_carga(carga_id)
+    r = ds.construir(carga.datos, carga.correcciones, _alias(), _contratados(),
+                     _tipo_valido(carga.tipo_dia))
+    return render_template(
+        "disponibilidad/validar.html", carga=carga, fecha=carga.fecha,
+        resultado=_resultado_json(r), correcciones=carga.correcciones,
+        sedes=ds.SEDES, nombre_sede=NOMBRE_SEDE, archivos=carga.archivos,
+    )
+
+
+@disp_bp.route("/validar/<int:carga_id>/calcular", methods=["POST"])
+@login_required
+def validar_calcular(carga_id):
+    """Recalcula con las correcciones de la pantalla (se llama en cada cambio) y las guarda."""
+    _require("disponibilidad.cargar")
+    carga = _get_carga(carga_id)
+    body = request.get_json(silent=True) or {}
+    correcciones = _correcciones_de(body.get("correcciones"))
+    carga.tipo_dia = _tipo_valido(body.get("tipo_dia"))
+    carga.correcciones_json = json.dumps(correcciones, ensure_ascii=False)
+    db.session.commit()
+    r = ds.construir(carga.datos, correcciones, _alias(), _contratados(), carga.tipo_dia)
+    return jsonify(_resultado_json(r))
+
+
+@disp_bp.route("/validar/<int:carga_id>/confirmar", methods=["POST"])
+@login_required
+def validar_confirmar(carga_id):
+    """Guarda el día con las correcciones y, si se pidió, recuerda las correcciones."""
+    _require("disponibilidad.cargar")
+    carga = _get_carga(carga_id)
+    body = request.get_json(silent=True) or {}
+    correcciones = _correcciones_de(body.get("correcciones"))
+    carga.tipo_dia = _tipo_valido(body.get("tipo_dia"))
+    carga.correcciones_json = json.dumps(correcciones, ensure_ascii=False)
+
+    alias = _alias()
+    r = ds.construir(carga.datos, correcciones, alias, _contratados(), carga.tipo_dia)
+
+    # Recordar correcciones manuales de código para las próximas cargas
+    recordadas = 0
+    if body.get("recordar", True):
+        for item in r["catalogo"]:
+            if item["origen"] != "manual":
+                continue
+            origen = ds._clave(item["original"])[:120]
+            reg = DispAlias.query.filter_by(origen=origen).first() or DispAlias(origen=origen)
+            reg.codigo = item["codigo"]
+            reg.ejemplo = item["original"][:255]
+            reg.creado_por = current_user.nombre_completo
+            db.session.add(reg)
+            recordadas += 1
+
+    archivos = carga.archivos
+    fecha = carga.fecha
     reemplazo = False
     for s in ds.SEDES:
-        _, recursos, resumen = leidos[s]
-        resumen = dict(resumen, omitidos_plan=info_plan[s]["omitidos"],
-                       normalizados_plan=info_plan[s]["normalizados"])
-        res =ds.calcular_sede(s, fecha, recursos, plan[s], contratados[s], tipo_forzado)
+        res = r["sedes"][s]
         dia = DispDia.query.filter_by(fecha=fecha, sede=s).first()
         if dia:
             reemplazo = True
@@ -207,15 +316,24 @@ def cargar():
         dia.total_alertas = len(res["alertas"])
         dia.detalle_json = json.dumps(res["detalle"], ensure_ascii=False)
         dia.alertas_json = json.dumps(res["alertas"], ensure_ascii=False)
-        dia.resumen_json = json.dumps(resumen, ensure_ascii=False)
-        dia.archivo_sede = archivos[s].filename[:255]
-        dia.archivo_neo = archivos["NEO"].filename[:255]
+        dia.resumen_json = json.dumps(res["resumen"], ensure_ascii=False)
+        dia.archivo_sede = archivos.get(s)
+        dia.archivo_neo = archivos.get("NEO")
+        dia.carga_id = carga.id
         dia.cargado_por = current_user.nombre_completo
+
+    # Una sola carga confirmada por fecha: las anteriores dejan de ser la vigente
+    DispCarga.query.filter(DispCarga.fecha == fecha, DispCarga.id != carga.id,
+                           DispCarga.estado == "confirmada").update({"estado": "reemplazada"})
+    carga.estado = "confirmada"
     db.session.commit()
 
-    flash(("Se reemplazó" if reemplazo else "Se calculó") +
-          f" la disponibilidad del {fecha.strftime('%d/%m/%Y')}.", "success")
-    return redirect(url_for("disponibilidad.dia", fecha=fecha.isoformat()))
+    msg = ("Se reemplazó" if reemplazo else "Se guardó") + \
+          f" la disponibilidad del {fecha.strftime('%d/%m/%Y')}."
+    if recordadas:
+        msg += f" Se recordarán {recordadas} corrección(es) de código para las próximas cargas."
+    flash(msg, "success")
+    return jsonify({"ok": True, "url": url_for("disponibilidad.dia", fecha=fecha.isoformat())})
 
 
 # ── DETALLE DE UN DÍA ────────────────────────────────────────────────────────
@@ -276,7 +394,20 @@ def configuracion():
         registros={s.sede: s for s in DispSede.query.all()},
         sedes=ds.SEDES, nombre_sede=NOMBRE_SEDE,
         festivos=sorted(ds.festivos_colombia(hoy.year).items()), anio=hoy.year,
+        alias=DispAlias.query.order_by(DispAlias.codigo).all(),
     )
+
+
+@disp_bp.route("/alias/<int:alias_id>/eliminar", methods=["POST"])
+@login_required
+def eliminar_alias(alias_id):
+    _require("disponibilidad.cargar")
+    reg = db.session.get(DispAlias, alias_id)
+    if reg:
+        db.session.delete(reg)
+        db.session.commit()
+        flash(f"Se eliminó la corrección guardada para «{reg.ejemplo or reg.origen}».", "success")
+    return redirect(url_for("disponibilidad.configuracion"))
 
 
 # ── EXPORTAR ─────────────────────────────────────────────────────────────────

@@ -14,6 +14,7 @@ Reglas:
     (1 en día normal, 0,5 domingo o festivo).
   - Disponibilidad = min(trabajaron, esperados) / esperados × 100.
 """
+import difflib
 import re
 import unicodedata
 from calendar import monthrange
@@ -50,12 +51,26 @@ def _clave(valor) -> str:
     return re.sub(r"[^A-Z0-9]", "", txt)
 
 
+_RE_CODIGO = re.compile(r"([A-Z]+)[^A-Z0-9]*(\d+)([A-Z]*)")
+
+
 def normalizar_recurso(valor) -> str:
     """
-    Código del recurso sin guiones, espacios, puntos, tildes ni otros caracteres especiales,
-    en mayúsculas: 'BOLM-408', ' bolm 408 ', 'BOLM_408' y 'BOLM408' quedan 'BOLM408'.
+    Código del recurso en mayúsculas, sin guiones, espacios, puntos, tildes ni otros
+    caracteres especiales: 'BOLM-408', ' bolm 408 ', 'BOLM_408' → 'BOLM408'.
+
+    Toma solo el PRIMER código de la celda (letras + números + letras pegadas, p. ej.
+    'BOLM408A') y descarta lo que venga después de un separador, para que
+    'BOLM435 135' o 'BOLM-435 / CUAD' queden 'BOLM435' y no se peguen los números.
     """
-    return _clave(valor)
+    if valor is None or (isinstance(valor, float) and pd.isna(valor)):
+        return ""
+    txt = unicodedata.normalize("NFKD", str(valor))
+    txt = txt.encode("ascii", "ignore").decode("ascii").upper()
+    m = _RE_CODIGO.search(txt)
+    if m:
+        return m.group(1) + m.group(2) + m.group(3)
+    return re.sub(r"[^A-Z0-9]", "", txt)
 
 
 def es_recurso_indicador(recurso_norm: str) -> bool:
@@ -168,6 +183,10 @@ def factor_total_mes(anio: int, mes: int) -> float:
 
 
 # ── lectura de archivos ──────────────────────────────────────────────────────
+#
+# La lectura NO filtra por recurso: guarda las filas con el valor original tal como
+# viene en el Excel. Así la pantalla de validación puede corregir códigos y recalcular
+# en vivo sin volver a subir los archivos (ver construir()).
 
 def _parse_fecha_exporte(valor):
     if isinstance(valor, (datetime, pd.Timestamp)):
@@ -181,10 +200,18 @@ def _parse_fecha_exporte(valor):
     return None
 
 
+def _txt_celda(fila, col):
+    if col is None or pd.isna(fila[col]):
+        return ""
+    return str(fila[col]).strip()
+
+
 def leer_exporte_sede(archivo):
     """
     Lee el exporte de actividades de una sede.
-    Retorna (fecha, recursos, resumen) donde recursos = {recurso_norm: {...}}.
+    Retorna (fecha, filas) con una fila por actividad:
+      {"o": recurso original, "e": excluida por estado, "t": excluida por tipo,
+       "m": minutos, "i": inicio, "f": fin}
     """
     df = _leer_excel(archivo)
     if df.empty:
@@ -217,62 +244,28 @@ def leer_exporte_sede(archivo):
             "trae actividades de varias fechas (" +
             ", ".join(sorted(f.strftime("%d/%m/%Y") for f in fechas)) +
             "); sube el exporte de un solo día")
-    fecha = fechas.pop()
 
-    # Validador de códigos: se normaliza el recurso y solo quedan los que empiezan por BOL.
-    df["_rec"] = df[c_rec].map(normalizar_recurso)
-    omitidos = {}
-    for r in df.loc[~df["_rec"].map(es_recurso_indicador), "_rec"].unique():
-        _registrar_omitido(omitidos, r or "VACIO")
-    normalizados = sorted({f"{str(o).strip()} → {n}" for o, n in zip(df[c_rec], df["_rec"])
-                           if str(o).strip() != n and es_recurso_indicador(n)})
-    df = df[df["_rec"].map(es_recurso_indicador)]
-    if df.empty:
-        raise ArchivoInvalido(f"no tiene recursos que empiecen por {PREFIJO_INDICADOR}")
-
-    total = len(df)
-    estado = df[c_estado].map(_clave)
-    tipo = df[c_tipo].map(_clave)
-    excl_estado = estado.isin(ESTADOS_EXCLUIDOS)
-    excl_tipo = tipo.map(lambda t: t.startswith(TIPOS_EXCLUIDOS_PREFIJO))
-    validas = df[~excl_estado & ~excl_tipo]
-
-    recursos = {}
-    for rec in df["_rec"].unique():
-        recursos[rec] = {"recurso": rec, "actividades": 0, "minutos": 0, "inicio": None, "fin": None}
-    for _, fila in validas.iterrows():
-        r = recursos[fila["_rec"]]
-        r["actividades"] += 1
-        if c_dur is not None:
-            r["minutos"] += _minutos(fila[c_dur])
-        ini = str(fila[c_ini]).strip() if c_ini is not None and pd.notna(fila[c_ini]) else None
-        fin = str(fila[c_fin]).strip() if c_fin is not None and pd.notna(fila[c_fin]) else None
-        if ini and (r["inicio"] is None or ini < r["inicio"]):
-            r["inicio"] = ini
-        if fin and (r["fin"] is None or fin > r["fin"]):
-            r["fin"] = fin
-
-    resumen = {
-        "filas_total": int(total),
-        "excluidas_estado": int(excl_estado.sum()),
-        "excluidas_tipo": int((excl_tipo & ~excl_estado).sum()),
-        "actividades_validas": int(len(validas)),
-        "omitidos_exporte": omitidos,
-        "normalizados_exporte": normalizados,
-    }
-    return fecha, recursos, resumen
+    filas = []
+    for _, fila in df.iterrows():
+        filas.append({
+            "o": str(fila[c_rec]).strip(),
+            "e": _clave(fila[c_estado]) in ESTADOS_EXCLUIDOS,
+            "t": _clave(fila[c_tipo]).startswith(TIPOS_EXCLUIDOS_PREFIJO),
+            "m": _minutos(fila[c_dur]) if c_dur is not None else 0,
+            "i": _txt_celda(fila, c_ini) or None,
+            "f": _txt_celda(fila, c_fin) or None,
+        })
+    return fechas.pop(), filas
 
 
 def leer_plan_neo(archivo, fecha: date):
     """
-    Lee el Plan Diario NEO para la fecha indicada (busca en todas las hojas las filas cuya
-    columna FECHA coincide). Solo quedan los recursos que empiezan por BOL.
-    Retorna (plan, info) con plan = {SEDE: {recurso_norm: {...}}} e
-    info = {SEDE: {"omitidos": {prefijo: [recursos]}, "normalizados": [...]}}.
+    Lee el Plan Diario NEO y devuelve las filas de la fecha indicada (busca en todas las
+    hojas): [{"s": sede, "o": recurso original, "b": brigada, "h": hora llegada,
+              "p": placa, "ob": observación, "hoja": hoja}]
     """
     hojas = _leer_excel(archivo, sheet_name=None)
-    plan = {s: {} for s in SEDES}
-    info = {s: {"omitidos": {}, "normalizados": set()} for s in SEDES}
+    filas = []
     fechas_encontradas = set()
     hoja_valida = False
 
@@ -300,51 +293,229 @@ def leer_plan_neo(archivo, fecha: date):
                 if f != fecha:
                     continue
             sede = _clave(fila[c_sede])
-            if sede not in plan:
+            if sede not in SEDES:
                 continue
-
-            def _txt(col):
-                return str(fila[col]).strip() if col is not None and pd.notna(fila[col]) else ""
-
-            original = str(fila[c_rec]).strip()
-            rec = normalizar_recurso(original)
-            if not es_recurso_indicador(rec):
-                _registrar_omitido(info[sede]["omitidos"], rec or "VACIO")
-                continue
-            if original != rec:
-                info[sede]["normalizados"].add(f"{original} → {rec}")
-
-            plan[sede][rec] = {
-                "recurso": rec,
-                "tipo_brigada": _txt(c_tipo),
-                "hora_llegada": _txt(c_hora)[:5],
-                "placa": _txt(c_placa),
-                "observacion": _txt(c_obs),
+            filas.append({
+                "s": sede,
+                "o": str(fila[c_rec]).strip(),
+                "b": _txt_celda(fila, c_tipo),
+                "h": _txt_celda(fila, c_hora)[:5],
+                "p": _txt_celda(fila, c_placa),
+                "ob": _txt_celda(fila, c_obs),
                 "hoja": nombre_hoja,
-            }
+            })
 
     if not hoja_valida:
         raise ArchivoInvalido("no tiene ninguna hoja con las columnas SEDE y RECURSO-CUADRILLA")
-    if not any(plan.values()):
+    if not filas:
         disponibles = ", ".join(sorted(f.strftime("%d/%m/%Y") for f in fechas_encontradas)) or "ninguna"
         raise ArchivoInvalido(
-            f"no tiene recursos {PREFIJO_INDICADOR} programados para el {fecha.strftime('%d/%m/%Y')} "
+            f"no tiene recursos programados para el {fecha.strftime('%d/%m/%Y')} "
             f"(fechas en el archivo: {disponibles})")
+    return filas
+
+
+# ── validación de códigos y armado del cálculo ──────────────────────────────
+
+FUENTE_NEO = "NEO"
+
+
+def analizar_codigo(original: str) -> dict:
+    """
+    Diagnóstico del código tal como viene en el archivo:
+      auto        → código que propone el validador automático
+      sin_codigo  → no se encontró un patrón letras+números
+      extra       → la celda tiene más texto además del código (se descartó)
+      normalizado → solo se quitaron guiones, espacios o símbolos
+    """
+    txt = unicodedata.normalize("NFKD", str(original or ""))
+    txt = txt.encode("ascii", "ignore").decode("ascii").upper()
+    m = _RE_CODIGO.search(txt)
+    auto = normalizar_recurso(original)
+    extra = bool(m and re.search(r"[A-Z0-9]", txt[:m.start()] + txt[m.end():]))
+    return {
+        "auto": auto,
+        "sin_codigo": m is None,
+        "extra": extra,
+        "normalizado": (not extra) and str(original).strip() != auto,
+    }
+
+
+def _sugerir(codigo: str, candidatos):
+    """Código más parecido del otro archivo (misma base o muy similar)."""
+    candidatos = [c for c in candidatos if c != codigo]
+    if not candidatos or not codigo:
+        return None
+    base = re.match(r"[A-Z]+\d+", codigo)
+    if base:
+        for c in candidatos:
+            b = re.match(r"[A-Z]+\d+", c)
+            if b and b.group(0) == base.group(0):
+                return c
+    # mismo número con distinto prefijo (BOLV490 ↔ BOLM490)
+    num = re.search(r"\d+", codigo)
+    if num:
+        mismos = [c for c in candidatos
+                  if re.search(r"\d+", c) and re.search(r"\d+", c).group(0) == num.group(0)]
+        if len(mismos) == 1:
+            return mismos[0]
+    parecidos = difflib.get_close_matches(codigo, candidatos, n=1, cutoff=0.8)
+    return parecidos[0] if parecidos else None
+
+
+def construir(datos: dict, correcciones: dict, alias: dict, contratados: dict,
+              tipo_forzado: str = None) -> dict:
+    """
+    Arma el cálculo completo. Para cada valor original del Excel se usa, en este orden:
+      1. la corrección manual hecha en la pantalla de validación,
+      2. si no hay, la corrección guardada de cargas anteriores (alias),
+      3. si no hay, el validador automático.
+
+    datos        = {"fecha": "YYYY-MM-DD", "exportes": {SEDE: filas}, "plan": filas}
+    correcciones = {"FUENTE|original": {"codigo": "BOLM408", "excluir": False}}
+    alias        = {clave_original: codigo}
+    """
+    fecha = date.fromisoformat(datos["fecha"])
+    catalogo = {}
+
+    def resolver(fuente, sede, original):
+        key = f"{fuente}|{original}"
+        if key not in catalogo:
+            diag = analizar_codigo(original)
+            corr = correcciones.get(key) or {}
+            ali = alias.get(_clave(original))
+            manual = _clave(corr.get("codigo") or "")
+            if manual and manual != diag["auto"]:
+                codigo, origen = manual, "manual"
+            elif ali and ali != diag["auto"] and not corr.get("codigo"):
+                codigo, origen = ali, "alias"
+            else:
+                codigo, origen = diag["auto"], "auto"
+            catalogo[key] = dict(
+                diag, key=key, fuente=fuente, sede=sede, original=original, veces=0,
+                codigo=codigo, origen=origen, excluido=bool(corr.get("excluir")),
+                es_bol=es_recurso_indicador(codigo),
+            )
+        item = catalogo[key]
+        item["veces"] += 1
+        return item
+
+    recursos = {s: {} for s in SEDES}
+    resumenes = {s: {"filas_total": 0, "excluidas_estado": 0, "excluidas_tipo": 0,
+                     "actividades_validas": 0, "omitidos_exporte": {}, "omitidos_plan": {},
+                     "normalizados_exporte": [], "normalizados_plan": [],
+                     "corregidos": []} for s in SEDES}
+
+    for sede in SEDES:
+        for fila in datos["exportes"].get(sede, []):
+            item = resolver(sede, sede, fila["o"])
+            if item["excluido"]:
+                continue
+            if not item["es_bol"]:
+                _registrar_omitido(resumenes[sede]["omitidos_exporte"], item["codigo"] or "VACIO")
+                continue
+            res = resumenes[sede]
+            res["filas_total"] += 1
+            r = recursos[sede].setdefault(item["codigo"], {
+                "recurso": item["codigo"], "actividades": 0, "minutos": 0,
+                "inicio": None, "fin": None})
+            if fila["e"]:
+                res["excluidas_estado"] += 1
+                continue
+            if fila["t"]:
+                res["excluidas_tipo"] += 1
+                continue
+            res["actividades_validas"] += 1
+            r["actividades"] += 1
+            r["minutos"] += fila["m"]
+            if fila["i"] and (r["inicio"] is None or fila["i"] < r["inicio"]):
+                r["inicio"] = fila["i"]
+            if fila["f"] and (r["fin"] is None or fila["f"] > r["fin"]):
+                r["fin"] = fila["f"]
+
+    plan = {s: {} for s in SEDES}
+    for fila in datos["plan"]:
+        sede = fila["s"]
+        item = resolver(FUENTE_NEO, sede, fila["o"])
+        if item["excluido"]:
+            continue
+        if not item["es_bol"]:
+            _registrar_omitido(resumenes[sede]["omitidos_plan"], item["codigo"] or "VACIO")
+            continue
+        plan[sede][item["codigo"]] = {
+            "recurso": item["codigo"], "tipo_brigada": fila["b"], "hora_llegada": fila["h"],
+            "placa": fila["p"], "observacion": fila["ob"], "hoja": fila.get("hoja", ""),
+        }
+
+    # Diagnóstico de cada valor: ¿tiene pareja en el otro archivo?
+    for item in catalogo.values():
+        sede, cod = item["sede"], item["codigo"]
+        problemas = []
+        if item["sin_codigo"]:
+            problemas.append("Sin código reconocible")
+        if item["extra"] and item["origen"] == "auto":
+            problemas.append("Texto adicional descartado")
+        item["sugerencia"] = None
+        if not item["excluido"] and item["es_bol"]:
+            r = recursos[sede].get(cod)
+            if item["fuente"] == FUENTE_NEO:
+                if not r:
+                    problemas.append("En Plan NEO, no aparece en el exporte")
+                    item["sugerencia"] = _sugerir(cod, [c for c in recursos[sede] if c not in plan[sede]])
+                elif r["actividades"] == 0:
+                    problemas.append("En Plan NEO, sin actividades válidas")
+            elif cod not in plan[sede] and r and r["actividades"] > 0:
+                problemas.append("Trabajó, no está en el Plan NEO")
+                item["sugerencia"] = _sugerir(cod, [c for c in plan[sede] if c not in recursos[sede]])
+        item["problemas"] = problemas
+        if item["excluido"] or not item["es_bol"]:
+            continue
+        lista = "normalizados_plan" if item["fuente"] == FUENTE_NEO else "normalizados_exporte"
+        if item["original"] != item["codigo"]:
+            resumenes[sede][lista].append(f"{item['original']} → {item['codigo']}")
+        if item["origen"] in ("manual", "alias"):
+            resumenes[sede]["corregidos"].append(
+                f"{item['original']} → {item['codigo']}"
+                f" ({'manual' if item['origen'] == 'manual' else 'corrección guardada'})")
+
+    sedes = {}
     for s in SEDES:
-        info[s]["normalizados"] = sorted(info[s]["normalizados"])
-    return plan, info
+        res = calcular_sede(s, fecha, recursos[s], plan[s], contratados.get(s, 0), tipo_forzado)
+        res["resumen"] = resumenes[s]
+        sedes[s] = res
+
+    orden_fuente = {FUENTE_NEO: 0, **{s: i + 1 for i, s in enumerate(SEDES)}}
+    items = sorted(catalogo.values(),
+                   key=lambda x: (not x["problemas"], x["sede"], orden_fuente[x["fuente"]], x["codigo"]))
+    return {
+        "fecha": datos["fecha"],
+        "sedes": sedes,
+        "catalogo": items,
+        "total_problemas": sum(1 for x in items if x["problemas"]),
+    }
 
 
-# ── cálculo y validación ─────────────────────────────────────────────────────
+def plan_por_sede_auto(filas_plan) -> dict:
+    """Recursos BOL del plan por sede con el validador automático."""
+    plan = {s: set() for s in SEDES}
+    for f in filas_plan:
+        cod = normalizar_recurso(f["o"])
+        if es_recurso_indicador(cod):
+            plan[f["s"]].add(cod)
+    return plan
 
-def detectar_sede_cruzada(sede: str, recursos: dict, plan: dict):
+
+def detectar_sede_cruzada(sede: str, filas_exporte, plan_auto: dict):
     """Si los recursos del archivo coinciden más con otra sede del plan, devuelve esa sede."""
-    propios = len(set(recursos) & set(plan.get(sede, {})))
+    recursos = {normalizar_recurso(f["o"]) for f in filas_exporte}
+    propios = len(recursos & plan_auto.get(sede, set()))
     for otra in SEDES:
-        if otra != sede and len(set(recursos) & set(plan.get(otra, {}))) > propios:
+        if otra != sede and len(recursos & plan_auto.get(otra, set())) > propios:
             return otra
     return None
 
+
+# ── cálculo por sede ─────────────────────────────────────────────────────────
 
 def calcular_sede(sede: str, fecha: date, recursos: dict, plan_sede: dict,
                   contratados: int, tipo_forzado: str = None):

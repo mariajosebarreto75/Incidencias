@@ -1,0 +1,322 @@
+{% extends "disponibilidad/base.html" %}
+{% block title %}Validar {{ fecha.strftime('%d/%m/%Y') }}{% endblock %}
+
+{% block extra_head %}
+<style>
+.vl-live{position:sticky;top:var(--header-h);z-index:20;background:var(--app-bg);padding:12px 0 10px;margin-bottom:6px;}
+.vl-live-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;}
+.vl-kpi{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:12px 16px;box-shadow:var(--shadow);}
+.vl-kpi-top{display:flex;align-items:center;justify-content:space-between;gap:8px;}
+.vl-kpi-name{font-size:.72rem;font-weight:800;color:var(--text-muted);text-transform:uppercase;letter-spacing:.5px;}
+.vl-kpi-val{font-size:1.7rem;font-weight:800;font-variant-numeric:tabular-nums;line-height:1.1;margin-top:2px;transition:color .3s;}
+.vl-kpi-sub{font-size:.72rem;color:var(--text-sub);margin-top:2px;}
+.vl-flash{animation:vlFlash .6s ease;}
+@keyframes vlFlash{0%{background:#e0f2fe;}100%{background:var(--surface);}}
+.vl-status{font-size:.72rem;font-weight:700;display:inline-flex;align-items:center;gap:5px;}
+.vl-status.busy{color:#a16207;}.vl-status.ok{color:#15803d;}.vl-status.err{color:#b91c1c;}
+.vl-tabs{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:12px;}
+.vl-tab{padding:6px 12px;border-radius:20px;border:1.5px solid var(--border);background:var(--surface);font-size:.78rem;font-weight:600;color:var(--text-sub);cursor:pointer;}
+.vl-tab.active{background:var(--teal-dark);border-color:var(--teal-dark);color:#fff;}
+.vl-tab .n{margin-left:4px;opacity:.8;}
+.vl-orig{font-family:Consolas,'Courier New',monospace;font-size:.8rem;background:var(--surface-2);padding:2px 6px;border-radius:5px;white-space:pre;}
+.vl-code{width:130px;padding:5px 8px;border:1.5px solid var(--border);border-radius:6px;font-family:Consolas,monospace;font-weight:700;font-size:.82rem;text-transform:uppercase;}
+.vl-code:focus{outline:none;border-color:var(--cyan);box-shadow:0 0 0 3px rgba(8,145,178,.12);}
+.vl-code.mod{border-color:#2563eb;background:#eff6ff;}
+.vl-code.alias{border-color:#7c3aed;background:#f5f3ff;}
+tr.vl-excl td{opacity:.5;}
+tr.vl-excl td:last-child{opacity:1;}
+.badge-purple{background:#ede9fe;color:#6d28d9;}
+.badge-grey{background:#f1f5f9;color:#475569;}
+.badge-blue{background:#dbeafe;color:#1d4ed8;}
+.vl-sug{font-size:.72rem;padding:3px 8px;}
+.vl-footer{position:sticky;bottom:0;background:var(--surface);border-top:1px solid var(--border);padding:12px 32px;display:flex;align-items:center;gap:14px;flex-wrap:wrap;box-shadow:0 -4px 16px rgba(0,0,0,.06);z-index:20;}
+.vl-alertas{max-height:220px;overflow:auto;}
+.vl-alertas li{font-size:.78rem;color:#7f1d1d;margin:2px 0 2px 18px;}
+@media(max-width:860px){.vl-footer{padding:12px 16px;}}
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="pq-page-header">
+  <div class="pq-page-title"><i class="bi bi-shield-check"></i> Validar información del {{ fecha.strftime('%d/%m/%Y') }}</div>
+  <div class="pq-page-sub">
+    Revisa y corrige los códigos de los archivos. El indicador se recalcula en vivo con cada cambio.
+    {% if carga.estado == 'confirmada' %}<b style="color:#fde68a;">Este día ya está guardado: al confirmar se reemplaza.</b>{% endif %}
+  </div>
+  <div class="pq-page-actions" style="font-size:.75rem;color:rgba(255,255,255,.7);">
+    <i class="bi bi-paperclip"></i>
+    {% for k in ['CHAPARRAL','ESPINAL','NEO'] %}{{ archivos.get(k, '—') }}{% if not loop.last %} · {% endif %}{% endfor %}
+  </div>
+</div>
+
+<div class="pq-content" style="padding-top:8px;">
+
+  {# ── Panel en vivo ── #}
+  <div class="vl-live">
+    <div style="display:flex;align-items:center;gap:12px;margin-bottom:8px;flex-wrap:wrap;">
+      <span class="vl-status ok" id="vlStatus"><i class="bi bi-check-circle-fill"></i> Actualizado</span>
+      <span class="dp-muted" id="vlTipoDia"></span>
+      <div style="margin-left:auto;display:flex;align-items:center;gap:8px;">
+        <label class="form-label" style="margin:0;">Tipo de día</label>
+        <select id="vlTipo" class="form-control form-select" style="width:auto;min-width:220px;">
+          <option value="auto" {% if carga.tipo_dia == 'auto' %}selected{% endif %}>Automático</option>
+          <option value="completo" {% if carga.tipo_dia == 'completo' %}selected{% endif %}>Día completo (100%)</option>
+          <option value="medio" {% if carga.tipo_dia == 'medio' %}selected{% endif %}>Medio día (50%)</option>
+        </select>
+      </div>
+    </div>
+    <div class="vl-live-grid" id="vlKpis"></div>
+  </div>
+
+  {# ── Valores encontrados ── #}
+  <div class="pq-card" style="margin-bottom:16px;">
+    <div class="pq-card-header" style="flex-wrap:wrap;">
+      <i class="bi bi-list-check" style="color:var(--cyan);"></i>
+      <span class="pq-card-title">Recursos encontrados en los archivos</span>
+      <span class="dp-muted" style="margin-left:auto;">Escribe el código correcto, usa la sugerencia o excluye el valor</span>
+    </div>
+    <div class="pq-card-body" style="padding-bottom:6px;">
+      <div class="vl-tabs" id="vlTabs"></div>
+      <div class="pq-filters" style="margin-bottom:8px;">
+        <input type="search" id="vlBuscar" class="form-control" placeholder="Buscar código o valor original…" style="min-width:240px;">
+        <select id="vlSede" class="form-control form-select">
+          <option value="">Todas las sedes</option>
+          {% for s in sedes %}<option value="{{ s }}">{{ nombre_sede[s] }}</option>{% endfor %}
+        </select>
+        <select id="vlFuente" class="form-control form-select">
+          <option value="">Todos los archivos</option>
+          <option value="NEO">Plan NEO</option>
+          {% for s in sedes %}<option value="{{ s }}">Exporte {{ nombre_sede[s] }}</option>{% endfor %}
+        </select>
+      </div>
+    </div>
+    <div class="pq-table-wrap">
+      <table class="pq-table">
+        <thead><tr>
+          <th>Archivo</th><th>Sede</th><th>Valor en el archivo</th><th style="text-align:center;">Filas</th>
+          <th>Código</th><th>Diagnóstico</th><th>Acciones</th>
+        </tr></thead>
+        <tbody id="vlBody"></tbody>
+      </table>
+    </div>
+    <div class="dp-muted" id="vlVacio" style="padding:18px;text-align:center;display:none;">No hay valores para este filtro.</div>
+  </div>
+
+  {# ── Alertas en vivo ── #}
+  <div class="pq-card">
+    <div class="pq-card-header"><i class="bi bi-exclamation-octagon" style="color:#b91c1c;"></i>
+      <span class="pq-card-title">Alertas Plan NEO vs. exportes</span>
+      <span class="badge badge-danger" id="vlAlertCount" style="margin-left:auto;"></span></div>
+    <div class="pq-card-body vl-alertas" id="vlAlertas"></div>
+  </div>
+</div>
+
+<div class="vl-footer">
+  <label style="display:flex;align-items:center;gap:8px;font-size:.8rem;font-weight:600;color:var(--text-sub);cursor:pointer;">
+    <input type="checkbox" id="vlRecordar" checked>
+    Recordar mis correcciones de código para próximas cargas
+  </label>
+  <span class="dp-muted" id="vlResumenProblemas" style="margin-left:auto;"></span>
+  <a href="{{ url_for('disponibilidad.cargar') }}" class="btn btn-secondary">Cancelar</a>
+  <button class="btn btn-primary" id="vlConfirmar" style="padding:10px 20px;">
+    <i class="bi bi-check2-circle"></i> Confirmar y guardar
+  </button>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+const URL_CALC = "{{ url_for('disponibilidad.validar_calcular', carga_id=carga.id) }}";
+const URL_CONF = "{{ url_for('disponibilidad.validar_confirmar', carga_id=carga.id) }}";
+const NOMBRE = {{ nombre_sede|tojson }};
+const SEDES = {{ sedes|tojson }};
+let resultado = {{ resultado|tojson }};
+let correcciones = {{ correcciones|tojson }};
+let filtro = resultado.total_problemas ? "problemas" : "todos";
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const num = v => (Math.round(v * 10) / 10).toString().replace(".", ",");
+const color = p => p >= 95 ? "dp-ok" : (p >= 80 ? "dp-mid" : "dp-bad");
+const fuenteTxt = f => f === "NEO" ? "Plan NEO" : "Exporte " + NOMBRE[f];
+
+// ── Panel en vivo ───────────────────────────────────────────────
+let previo = {};
+function pintarKpis() {
+  const cont = $("vlKpis");
+  let html = "";
+  SEDES.forEach(s => {
+    const v = resultado.sedes[s];
+    const cambio = previo[s] !== undefined && previo[s] !== v.disponibilidad;
+    html += `<div class="vl-kpi ${cambio ? "vl-flash" : ""}">
+      <div class="vl-kpi-top"><span class="vl-kpi-name"><i class="bi bi-geo-alt-fill"></i> ${esc(NOMBRE[s])}</span>
+        <span class="badge ${v.alertas.length ? "badge-danger" : "badge-success"}">${v.alertas.length} alertas</span></div>
+      <div class="vl-kpi-val ${color(v.disponibilidad)}">${num(v.disponibilidad)}%</div>
+      <div class="vl-kpi-sub">${v.recursos_trabajaron} trabajaron de ${num(v.recursos_esperados)} esperados ·
+        ${v.recursos_plan_neo} en Plan NEO · ${v.recursos_contratados} contratados</div>
+    </div>`;
+    previo[s] = v.disponibilidad;
+  });
+  const prob = resultado.total_problemas;
+  html += `<div class="vl-kpi">
+      <div class="vl-kpi-top"><span class="vl-kpi-name"><i class="bi bi-bug"></i> Por revisar</span></div>
+      <div class="vl-kpi-val ${prob ? "dp-bad" : "dp-ok"}">${prob}</div>
+      <div class="vl-kpi-sub">${prob ? "valores con algún problema" : "todo cuadra entre los archivos"}</div>
+    </div>`;
+  cont.innerHTML = html;
+  const s0 = resultado.sedes[SEDES[0]];
+  $("vlTipoDia").textContent = `${s0.motivo_dia} · se espera el ${s0.tipo_dia === "medio" ? "50%" : "100%"} de los contratados`;
+  $("vlResumenProblemas").textContent = prob ? `${prob} valor(es) por revisar — puedes guardar igual` : "Sin problemas pendientes";
+}
+
+// ── Pestañas ────────────────────────────────────────────────────
+const FILTROS = {
+  problemas: ["Con problemas", x => x.problemas.length > 0],
+  corregidos: ["Corregidos", x => x.origen !== "auto" || x.excluido],
+  normalizados: ["Normalizados", x => x.normalizado || x.extra],
+  omitidos: ["Omitidos (no BOL)", x => !x.es_bol && !x.excluido],
+  todos: ["Todos", x => true],
+};
+function pintarTabs() {
+  $("vlTabs").innerHTML = Object.entries(FILTROS).map(([k, [txt, fn]]) =>
+    `<span class="vl-tab ${filtro === k ? "active" : ""}" data-f="${k}">${txt}<span class="n">${resultado.catalogo.filter(fn).length}</span></span>`
+  ).join("");
+}
+$("vlTabs").addEventListener("click", e => {
+  const t = e.target.closest(".vl-tab"); if (!t) return;
+  filtro = t.dataset.f; pintarTabs(); pintarTabla();
+});
+
+// ── Tabla ───────────────────────────────────────────────────────
+function badges(x) {
+  const b = [];
+  if (x.excluido) b.push(`<span class="badge badge-grey">Excluido</span>`);
+  if (x.origen === "manual") b.push(`<span class="badge badge-blue">Corregido</span>`);
+  if (x.origen === "alias") b.push(`<span class="badge badge-purple" title="Corrección recordada de una carga anterior">Corrección guardada</span>`);
+  if (!x.es_bol && !x.excluido) b.push(`<span class="badge badge-grey">Omitido: no empieza por BOL</span>`);
+  if (x.normalizado && x.origen === "auto") b.push(`<span class="badge badge-info">Normalizado</span>`);
+  x.problemas.forEach(p => b.push(`<span class="badge ${p.startsWith("Texto") ? "badge-warning" : "badge-danger"}">${esc(p)}</span>`));
+  if (!b.length) b.push(`<span class="badge badge-success">OK</span>`);
+  return b.join(" ");
+}
+function pintarTabla() {
+  const q = $("vlBuscar").value.trim().toUpperCase();
+  const sede = $("vlSede").value, fuente = $("vlFuente").value;
+  const fn = FILTROS[filtro][1];
+  const foco = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.key : null;
+  const filas = resultado.catalogo.filter(x => fn(x)
+    && (!sede || x.sede === sede) && (!fuente || x.fuente === fuente)
+    && (!q || x.original.toUpperCase().includes(q) || x.codigo.includes(q)));
+  $("vlBody").innerHTML = filas.map(x => {
+    const cls = x.origen === "manual" ? "mod" : (x.origen === "alias" ? "alias" : "");
+    const k = esc(x.key);
+    return `<tr class="${x.excluido ? "vl-excl" : ""}">
+      <td class="dp-muted" style="white-space:nowrap;">${esc(fuenteTxt(x.fuente))}</td>
+      <td>${esc(NOMBRE[x.sede] || x.sede)}</td>
+      <td><span class="vl-orig">${esc(x.original)}</span></td>
+      <td style="text-align:center;">${x.veces}</td>
+      <td><input class="vl-code ${cls}" data-key="${k}" value="${esc(x.codigo)}" ${x.excluido ? "disabled" : ""}
+                 title="Automático: ${esc(x.auto)}"></td>
+      <td style="max-width:320px;">${badges(x)}</td>
+      <td style="white-space:nowrap;">
+        ${x.sugerencia && !x.excluido ? `<button class="btn btn-primary btn-sm vl-sug" data-act="sug" data-key="${k}" data-val="${esc(x.sugerencia)}" title="Usar el código del otro archivo"><i class="bi bi-magic"></i> ${esc(x.sugerencia)}</button>` : ""}
+        ${x.origen !== "auto" ? `<button class="btn btn-secondary btn-sm" data-act="auto" data-key="${k}" title="Volver al código automático">↺ ${esc(x.auto)}</button>` : ""}
+        <button class="btn ${x.excluido ? "btn-secondary" : "btn-danger"} btn-sm" data-act="excl" data-key="${k}">
+          ${x.excluido ? "Incluir" : "Excluir"}</button>
+      </td>
+    </tr>`;
+  }).join("");
+  $("vlVacio").style.display = filas.length ? "none" : "";
+  if (foco) {
+    const el = document.querySelector(`.vl-code[data-key="${CSS.escape(foco)}"]`);
+    if (el) { el.focus(); const n = el.value.length; el.setSelectionRange(n, n); }
+  }
+}
+
+// ── Alertas ─────────────────────────────────────────────────────
+function pintarAlertas() {
+  let total = 0, html = "";
+  SEDES.forEach(s => {
+    const al = resultado.sedes[s].alertas;
+    total += al.length;
+    if (al.length) html += `<div style="font-weight:700;font-size:.8rem;margin-top:6px;">${esc(NOMBRE[s])}</div>
+      <ul>${al.map(a => `<li>${esc(a.mensaje)}</li>`).join("")}</ul>`;
+  });
+  $("vlAlertas").innerHTML = html || `<div class="flash-msg success" style="margin:0;"><i class="bi bi-check-circle-fill"></i> Sin alertas: el Plan NEO coincide con lo trabajado.</div>`;
+  $("vlAlertCount").textContent = total;
+}
+
+function pintarTodo() { pintarKpis(); pintarTabs(); pintarTabla(); pintarAlertas(); }
+
+// ── Recalcular en vivo ──────────────────────────────────────────
+let timer = null, ctrl = null;
+function setStatus(cls, html) { const el = $("vlStatus"); el.className = "vl-status " + cls; el.innerHTML = html; }
+function recalcular(espera = 450) {
+  clearTimeout(timer);
+  setStatus("busy", '<i class="bi bi-arrow-repeat"></i> Recalculando…');
+  timer = setTimeout(async () => {
+    if (ctrl) ctrl.abort();
+    ctrl = new AbortController();
+    try {
+      const r = await fetch(URL_CALC, {
+        method: "POST", headers: {"Content-Type": "application/json"}, signal: ctrl.signal,
+        body: JSON.stringify({correcciones, tipo_dia: $("vlTipo").value}),
+      });
+      if (!r.ok) throw new Error(r.status);
+      resultado = await r.json();
+      pintarTodo();
+      setStatus("ok", '<i class="bi bi-check-circle-fill"></i> Actualizado ' + new Date().toLocaleTimeString());
+    } catch (e) {
+      if (e.name !== "AbortError") setStatus("err", '<i class="bi bi-x-circle-fill"></i> No se pudo recalcular, revisa la conexión');
+    }
+  }, espera);
+}
+function corregir(key, cambios) {
+  correcciones[key] = Object.assign({}, correcciones[key] || {}, cambios);
+  const c = correcciones[key];
+  if (!c.codigo && !c.excluir) delete correcciones[key];
+  // reflejar de inmediato en la tabla mientras llega el recálculo
+  const item = resultado.catalogo.find(x => x.key === key);
+  if (item && "excluir" in cambios) item.excluido = !!cambios.excluir;
+}
+
+$("vlBody").addEventListener("input", e => {
+  const el = e.target.closest(".vl-code"); if (!el) return;
+  el.classList.add("mod");
+  corregir(el.dataset.key, {codigo: el.value.trim()});
+  recalcular();
+});
+$("vlBody").addEventListener("click", e => {
+  const b = e.target.closest("button[data-act]"); if (!b) return;
+  const key = b.dataset.key;
+  const item = resultado.catalogo.find(x => x.key === key);
+  if (b.dataset.act === "sug") corregir(key, {codigo: b.dataset.val});
+  if (b.dataset.act === "auto") corregir(key, {codigo: item.auto});
+  if (b.dataset.act === "excl") corregir(key, {excluir: !item.excluido});
+  pintarTabla();
+  recalcular(0);
+});
+$("vlTipo").addEventListener("change", () => recalcular(0));
+["vlBuscar", "vlSede", "vlFuente"].forEach(id => $(id).addEventListener("input", pintarTabla));
+
+// ── Confirmar ───────────────────────────────────────────────────
+$("vlConfirmar").addEventListener("click", async () => {
+  const b = $("vlConfirmar");
+  b.disabled = true; b.innerHTML = '<i class="bi bi-hourglass-split"></i> Guardando…';
+  try {
+    const r = await fetch(URL_CONF, {
+      method: "POST", headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({correcciones, tipo_dia: $("vlTipo").value, recordar: $("vlRecordar").checked}),
+    });
+    const d = await r.json();
+    if (!r.ok || !d.ok) throw new Error();
+    window.location = d.url;
+  } catch (e) {
+    b.disabled = false; b.innerHTML = '<i class="bi bi-check2-circle"></i> Confirmar y guardar';
+    setStatus("err", '<i class="bi bi-x-circle-fill"></i> No se pudo guardar, intenta de nuevo');
+  }
+});
+
+pintarTodo();
+</script>
+{% endblock %}
