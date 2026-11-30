@@ -64,6 +64,10 @@
       <span class="pq-card-title">Qué hace el cálculo</span></div>
     <div class="pq-card-body" style="font-size:.82rem;color:var(--text-sub);line-height:1.7;">
       <ul style="padding-left:18px;">
+        <li><b>Valida los códigos:</b> quita guiones, espacios y caracteres especiales
+          (<code>BOLM-408</code>, <code>BOLM 408</code> → <code>BOLM408</code>) para cruzar las sedes con NEO.</li>
+        <li>Solo entran al indicador los recursos que empiezan por <b>BOL</b>. Del Plan NEO se omiten
+          CUAD, TRAF, SILV y cualquier otro tipo de cuadrilla.</li>
         <li>Quita las actividades <b>canceladas</b> y <b>suspendidas</b>, y las de tipo
           <b>Inicio Turno, Alimentación, Fin Turno y Formaciones</b>.</li>
         <li>Un recurso <b>trabajó</b> si le queda al menos una actividad válida.</li>

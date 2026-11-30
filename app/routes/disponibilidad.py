@@ -157,7 +157,7 @@ def cargar():
 
     # 2. Plan NEO de esa fecha
     try:
-        plan = ds.leer_plan_neo(io.BytesIO(archivos["NEO"].read()), fecha)
+        plan, info_plan = ds.leer_plan_neo(io.BytesIO(archivos["NEO"].read()), fecha)
     except ds.ArchivoInvalido as e:
         flash(f"Plan Diario NEO: {e}.", "danger")
         return redirect(url_for("disponibilidad.cargar"))
@@ -177,7 +177,8 @@ def cargar():
             db.session.add(DispSede(sede=s, recursos_contratados=len(plan[s]),
                                     actualizado_por=current_user.nombre_completo))
             flash(f"{etiquetas[s]} no tenía recursos contratados configurados; se tomaron "
-                  f"{len(plan[s])} del Plan NEO. Ajústalos en Configuración si no es correcto.",
+                  f"{len(plan[s])} recursos {ds.PREFIJO_INDICADOR} del Plan NEO. "
+                  f"Ajústalos en Configuración si no es correcto.",
                   "warning")
     db.session.flush()
     contratados = _contratados()
@@ -186,7 +187,9 @@ def cargar():
     reemplazo = False
     for s in ds.SEDES:
         _, recursos, resumen = leidos[s]
-        res = ds.calcular_sede(s, fecha, recursos, plan[s], contratados[s], tipo_forzado)
+        resumen = dict(resumen, omitidos_plan=info_plan[s]["omitidos"],
+                       normalizados_plan=info_plan[s]["normalizados"])
+        res =ds.calcular_sede(s, fecha, recursos, plan[s], contratados[s], tipo_forzado)
         dia = DispDia.query.filter_by(fecha=fecha, sede=s).first()
         if dia:
             reemplazo = True

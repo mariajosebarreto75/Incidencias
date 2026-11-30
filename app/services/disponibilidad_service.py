@@ -30,6 +30,10 @@ TIPOS_EXCLUIDOS_PREFIJO = ("INICIOTURNO", "ALIMENTACI", "FINTURNO", "FORMACION")
 
 FACTOR_MEDIO_DIA = 0.5
 
+# Solo los recursos cuyo código (ya normalizado) empieza así entran al indicador.
+# El Plan NEO trae el 100% de la distribución del contrato (CUAD, TRAF, SILV...) y se omite.
+PREFIJO_INDICADOR = "BOL"
+
 
 class ArchivoInvalido(Exception):
     """Error de formato en un archivo subido; el mensaje se muestra al usuario."""
@@ -47,8 +51,24 @@ def _clave(valor) -> str:
 
 
 def normalizar_recurso(valor) -> str:
-    """'BOLM-408' y 'BOLM408' quedan iguales."""
+    """
+    Código del recurso sin guiones, espacios, puntos, tildes ni otros caracteres especiales,
+    en mayúsculas: 'BOLM-408', ' bolm 408 ', 'BOLM_408' y 'BOLM408' quedan 'BOLM408'.
+    """
     return _clave(valor)
+
+
+def es_recurso_indicador(recurso_norm: str) -> bool:
+    return recurso_norm.startswith(PREFIJO_INDICADOR)
+
+
+def _registrar_omitido(omitidos: dict, recurso_norm: str):
+    """Agrupa los recursos omitidos por su prefijo de letras (CUAD, TRAF, SILV...)."""
+    m = re.match(r"[A-Z]+", recurso_norm)
+    prefijo = m.group(0) if m else "OTROS"
+    omitidos.setdefault(prefijo, [])
+    if recurso_norm not in omitidos[prefijo]:
+        omitidos[prefijo].append(recurso_norm)
 
 
 def _buscar_columna(df, nombre, obligatoria=True):
@@ -199,6 +219,17 @@ def leer_exporte_sede(archivo):
             "); sube el exporte de un solo día")
     fecha = fechas.pop()
 
+    # Validador de códigos: se normaliza el recurso y solo quedan los que empiezan por BOL.
+    df["_rec"] = df[c_rec].map(normalizar_recurso)
+    omitidos = {}
+    for r in df.loc[~df["_rec"].map(es_recurso_indicador), "_rec"].unique():
+        _registrar_omitido(omitidos, r or "VACIO")
+    normalizados = sorted({f"{str(o).strip()} → {n}" for o, n in zip(df[c_rec], df["_rec"])
+                           if str(o).strip() != n and es_recurso_indicador(n)})
+    df = df[df["_rec"].map(es_recurso_indicador)]
+    if df.empty:
+        raise ArchivoInvalido(f"no tiene recursos que empiecen por {PREFIJO_INDICADOR}")
+
     total = len(df)
     estado = df[c_estado].map(_clave)
     tipo = df[c_tipo].map(_clave)
@@ -207,13 +238,10 @@ def leer_exporte_sede(archivo):
     validas = df[~excl_estado & ~excl_tipo]
 
     recursos = {}
-    for rec_original in df[c_rec].unique():
-        recursos[normalizar_recurso(rec_original)] = {
-            "recurso": str(rec_original).strip(), "actividades": 0, "minutos": 0,
-            "inicio": None, "fin": None,
-        }
+    for rec in df["_rec"].unique():
+        recursos[rec] = {"recurso": rec, "actividades": 0, "minutos": 0, "inicio": None, "fin": None}
     for _, fila in validas.iterrows():
-        r = recursos[normalizar_recurso(fila[c_rec])]
+        r = recursos[fila["_rec"]]
         r["actividades"] += 1
         if c_dur is not None:
             r["minutos"] += _minutos(fila[c_dur])
@@ -229,17 +257,22 @@ def leer_exporte_sede(archivo):
         "excluidas_estado": int(excl_estado.sum()),
         "excluidas_tipo": int((excl_tipo & ~excl_estado).sum()),
         "actividades_validas": int(len(validas)),
+        "omitidos_exporte": omitidos,
+        "normalizados_exporte": normalizados,
     }
     return fecha, recursos, resumen
 
 
 def leer_plan_neo(archivo, fecha: date):
     """
-    Lee el Plan Diario NEO y devuelve {SEDE: {recurso_norm: {...}}} para la fecha indicada.
-    Busca en todas las hojas las filas cuya columna FECHA coincide.
+    Lee el Plan Diario NEO para la fecha indicada (busca en todas las hojas las filas cuya
+    columna FECHA coincide). Solo quedan los recursos que empiezan por BOL.
+    Retorna (plan, info) con plan = {SEDE: {recurso_norm: {...}}} e
+    info = {SEDE: {"omitidos": {prefijo: [recursos]}, "normalizados": [...]}}.
     """
     hojas = _leer_excel(archivo, sheet_name=None)
     plan = {s: {} for s in SEDES}
+    info = {s: {"omitidos": {}, "normalizados": set()} for s in SEDES}
     fechas_encontradas = set()
     hoja_valida = False
 
@@ -273,8 +306,16 @@ def leer_plan_neo(archivo, fecha: date):
             def _txt(col):
                 return str(fila[col]).strip() if col is not None and pd.notna(fila[col]) else ""
 
-            plan[sede][normalizar_recurso(fila[c_rec])] = {
-                "recurso": str(fila[c_rec]).strip(),
+            original = str(fila[c_rec]).strip()
+            rec = normalizar_recurso(original)
+            if not es_recurso_indicador(rec):
+                _registrar_omitido(info[sede]["omitidos"], rec or "VACIO")
+                continue
+            if original != rec:
+                info[sede]["normalizados"].add(f"{original} → {rec}")
+
+            plan[sede][rec] = {
+                "recurso": rec,
                 "tipo_brigada": _txt(c_tipo),
                 "hora_llegada": _txt(c_hora)[:5],
                 "placa": _txt(c_placa),
@@ -287,9 +328,11 @@ def leer_plan_neo(archivo, fecha: date):
     if not any(plan.values()):
         disponibles = ", ".join(sorted(f.strftime("%d/%m/%Y") for f in fechas_encontradas)) or "ninguna"
         raise ArchivoInvalido(
-            f"no tiene recursos programados para el {fecha.strftime('%d/%m/%Y')} "
+            f"no tiene recursos {PREFIJO_INDICADOR} programados para el {fecha.strftime('%d/%m/%Y')} "
             f"(fechas en el archivo: {disponibles})")
-    return plan
+    for s in SEDES:
+        info[s]["normalizados"] = sorted(info[s]["normalizados"])
+    return plan, info
 
 
 # ── cálculo y validación ─────────────────────────────────────────────────────

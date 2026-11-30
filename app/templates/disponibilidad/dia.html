@@ -57,6 +57,24 @@
           <tr><td class="dp-muted">− Inicio/Fin turno, Alimentación, Formaciones</td><td style="text-align:right;" class="dp-muted">{{ r.excluidas_tipo }}</td></tr>
           <tr><td>Actividades válidas</td><td style="text-align:right;font-weight:700;">{{ r.actividades_validas }}</td></tr>
         </table>
+        {% set om = r.omitidos_plan or {} %}
+        {% if om %}
+        <div style="margin-top:12px;font-size:.78rem;">
+          <div style="font-weight:700;color:var(--text-sub);margin-bottom:4px;">
+            <i class="bi bi-funnel"></i> Omitidos del Plan NEO (no empiezan por BOL)</div>
+          {% for pref, lista in om|dictsort %}
+          <div class="dp-muted"><b>{{ pref }}</b> ({{ lista|length }}): {{ lista|join(', ') }}</div>
+          {% endfor %}
+        </div>
+        {% endif %}
+        {% set norm = (r.normalizados_exporte or []) + (r.normalizados_plan or []) %}
+        {% if norm %}
+        <details style="margin-top:10px;font-size:.78rem;">
+          <summary style="cursor:pointer;font-weight:700;color:var(--text-sub);">
+            <i class="bi bi-magic"></i> {{ norm|length }} código(s) normalizado(s)</summary>
+          <div class="dp-muted" style="margin-top:4px;line-height:1.6;">{{ norm|join(' · ') }}</div>
+        </details>
+        {% endif %}
         <div class="dp-muted" style="margin-top:8px;"><i class="bi bi-paperclip"></i> {{ d.archivo_sede }} · {{ d.archivo_neo }}</div>
       </div>
     </div>
