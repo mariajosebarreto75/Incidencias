@@ -1,0 +1,49 @@
+{% extends "disponibilidad/base.html" %}
+{% block title %}Configuración{% endblock %}
+
+{% block content %}
+<div class="pq-page-header">
+  <div class="pq-page-title"><i class="bi bi-gear-fill"></i> Configuración</div>
+  <div class="pq-page-sub">Recursos contratados por sede: son la base de los recursos esperados cada día</div>
+</div>
+
+<div class="pq-content" style="max-width:760px;">
+  <div class="pq-card" style="margin-bottom:16px;">
+    <div class="pq-card-header"><i class="bi bi-people-fill" style="color:var(--cyan);"></i>
+      <span class="pq-card-title">Recursos contratados</span></div>
+    <div class="pq-card-body">
+      <form method="post">
+        {% for s in sedes %}{% set reg = registros.get(s) %}
+        <div class="form-group" style="margin-bottom:18px;">
+          <label class="form-label" style="font-size:.9rem;font-weight:700;">{{ nombre_sede[s] }}
+            <span class="dp-muted" style="font-weight:400;margin-left:8px;">
+              {% if reg %}Actualizado {{ reg.actualizado_en.strftime('%d/%m/%Y') if reg.actualizado_en else '—' }}{% if reg.actualizado_por %} por {{ reg.actualizado_por }}{% endif %}{% else %}Sin configurar{% endif %}
+            </span>
+          </label>
+          <input type="number" min="0" step="1" name="contratados_{{ s }}" class="form-control"
+                 value="{{ reg.recursos_contratados if reg else '' }}" required
+                 style="max-width:160px;font-size:1.1rem;font-weight:700;">
+        </div>
+        {% endfor %}
+        <button type="submit" class="btn btn-primary"><i class="bi bi-check-circle"></i> Guardar</button>
+      </form>
+      <p class="dp-muted" style="margin-top:14px;line-height:1.6;">
+        Día normal: se esperan todos los recursos contratados. Domingo o festivo: se espera la mitad.
+        Los cambios aplican a las cargas nuevas; para recalcular un día ya cargado, vuelve a subir sus archivos.
+      </p>
+    </div>
+  </div>
+
+  <div class="pq-card">
+    <div class="pq-card-header"><i class="bi bi-calendar-event" style="color:#a16207;"></i>
+      <span class="pq-card-title">Festivos de Colombia {{ anio }} (medio día de operación)</span></div>
+    <div class="pq-table-wrap">
+      <table class="pq-table">
+        {% for f, nombre in festivos %}
+        <tr><td style="width:140px;font-weight:600;">{{ f.strftime('%d/%m/%Y') }}</td><td>{{ nombre }}</td></tr>
+        {% endfor %}
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}

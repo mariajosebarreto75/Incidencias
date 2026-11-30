@@ -389,6 +389,15 @@ def home_neo():
                                 "url": url_for("parqueadero.reportes"), "desc": "Resumen mensual y exportar"})
         groups.append({"name": "Parqueadero", "icon": "bi-p-circle-fill", "tint": "#0891b2", "links": parq_items})
 
+    if u.tiene_permiso("disponibilidad.ver"):
+        disp_links = [{"label": "Indicador", "icon": "bi-activity", "url": url_for("disponibilidad.dashboard"),
+                        "desc": "Disponibilidad diaria y del mes por sede"}]
+        if u.tiene_permiso("disponibilidad.cargar"):
+            disp_links.append({"label": "Cargar archivos", "icon": "bi-cloud-arrow-up-fill",
+                               "url": url_for("disponibilidad.cargar"),
+                               "desc": "Chaparral, Espinal y Plan Diario NEO"})
+        groups.append({"name": "Disponibilidad", "icon": "bi-activity", "tint": "#0B6E75", "links": disp_links})
+
     # ── KPIs rápidos ──────────────────────────────────────────
     from datetime import date as _date
     hoy = _date.today()
@@ -1649,6 +1658,15 @@ def home_otros():
             parq_items_o.append({"label": "Reportes", "icon": "bi-file-earmark-bar-graph",
                                   "url": url_for("parqueadero.reportes"), "desc": "Resumen mensual y exportar"})
         groups.append({"name": "Parqueadero", "icon": "bi-p-circle-fill", "tint": "#0891b2", "links": parq_items_o})
+
+    if u.tiene_permiso("disponibilidad.ver"):
+        disp_links = [{"label": "Indicador", "icon": "bi-activity", "url": url_for("disponibilidad.dashboard"),
+                        "desc": "Disponibilidad diaria y del mes por sede"}]
+        if u.tiene_permiso("disponibilidad.cargar"):
+            disp_links.append({"label": "Cargar archivos", "icon": "bi-cloud-arrow-up-fill",
+                               "url": url_for("disponibilidad.cargar"),
+                               "desc": "Chaparral, Espinal y Plan Diario NEO"})
+        groups.append({"name": "Disponibilidad", "icon": "bi-activity", "tint": "#0B6E75", "links": disp_links})
 
     if not groups:
         groups.append({"name": "Sin módulos asignados", "icon": "bi-info-circle",

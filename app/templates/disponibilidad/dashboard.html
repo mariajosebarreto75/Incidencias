@@ -1,0 +1,127 @@
+{% extends "disponibilidad/base.html" %}
+{% block title %}Indicador de Disponibilidad{% endblock %}
+
+{% macro color(p) -%}
+  {%- if p is none -%}{%- elif p >= 95 -%}dp-ok{%- elif p >= 80 -%}dp-mid{%- else -%}dp-bad{%- endif -%}
+{%- endmacro %}
+{% macro barra(p) -%}
+  {%- if p is none -%}#D8E2E3{%- elif p >= 95 -%}#16a34a{%- elif p >= 80 -%}#eab308{%- else -%}#dc2626{%- endif -%}
+{%- endmacro %}
+{% macro num(v) -%}{{ ('%.1f' % v).replace('.0', '') if v is not none else '—' }}{%- endmacro %}
+
+{% block content %}
+<div class="pq-page-header">
+  <div class="pq-page-title"><i class="bi bi-activity"></i> Indicador de Disponibilidad</div>
+  <div class="pq-page-sub">Recursos que trabajaron sobre los recursos esperados, día a día y acumulado del mes</div>
+  <div class="pq-page-actions">
+    <form method="get" style="display:flex;gap:8px;align-items:center;">
+      <input type="month" name="mes" value="{{ mes_str }}" class="form-control" style="width:auto;"
+             onchange="this.form.submit()">
+    </form>
+    {% if current_user.tiene_permiso('disponibilidad.cargar') %}
+    <a href="{{ url_for('disponibilidad.cargar') }}" class="btn btn-primary"><i class="bi bi-cloud-arrow-up"></i> Cargar día</a>
+    {% endif %}
+    <a href="{{ url_for('disponibilidad.exportar', mes=mes_str) }}" class="btn btn-secondary"><i class="bi bi-file-earmark-excel"></i> Exportar Excel</a>
+  </div>
+</div>
+
+<div class="pq-content">
+
+  {% if sin_config %}
+  <div class="flash-msg warning" style="margin-bottom:16px;">
+    <i class="bi bi-exclamation-triangle-fill"></i>
+    Falta configurar los recursos contratados de alguna sede.
+    {% if current_user.tiene_permiso('disponibilidad.cargar') %}<a href="{{ url_for('disponibilidad.configuracion') }}" style="text-decoration:underline;">Configurar</a>{% endif %}
+  </div>
+  {% endif %}
+
+  {# ── Totales ── #}
+  <div class="pq-kpi-row">
+    <div class="pq-kpi">
+      <div class="pq-kpi-label">Disponibilidad del mes</div>
+      <div class="pq-kpi-value {{ color(general.disponibilidad) }}">{{ num(general.disponibilidad) }}{% if general.disponibilidad is not none %}%{% endif %}</div>
+      <div class="pq-kpi-sub">Ambas sedes, días cargados</div>
+    </div>
+    <div class="pq-kpi">
+      <div class="pq-kpi-label">Esperados a la fecha</div>
+      <div class="pq-kpi-value">{{ num(general.esperados_a_la_fecha) }}</div>
+      <div class="pq-kpi-sub">Recursos-día de los días cargados</div>
+    </div>
+    <div class="pq-kpi">
+      <div class="pq-kpi-label">Esperados al cierre</div>
+      <div class="pq-kpi-value">{{ num(general.esperados_cierre_mes) }}</div>
+      <div class="pq-kpi-sub">Recursos-día del mes ({{ num(general.factor_mes) }} días equivalentes)</div>
+    </div>
+    <div class="pq-kpi">
+      <div class="pq-kpi-label">Alertas de validación</div>
+      <div class="pq-kpi-value {% if general.alertas %}dp-bad{% endif %}">{{ general.alertas }}</div>
+      <div class="pq-kpi-sub">Plan NEO vs. exportes</div>
+    </div>
+  </div>
+
+  {# ── Por sede ── #}
+  <div class="dp-sede-grid">
+    {% for s in sedes %}{% set t = totales[s] %}
+    <div class="pq-card">
+      <div class="pq-card-header"><i class="bi bi-geo-alt-fill" style="color:var(--cyan);"></i>
+        <span class="pq-card-title">{{ nombre_sede[s] }}</span>
+        <span class="dp-muted" style="margin-left:auto;">{{ t.contratados }} contratados</span>
+      </div>
+      <div class="pq-card-body">
+        <div class="dp-big {{ color(t.disponibilidad) }}">{{ num(t.disponibilidad) }}{% if t.disponibilidad is not none %}%{% endif %}</div>
+        <div class="dp-bar"><span style="width:{{ t.disponibilidad or 0 }}%;background:{{ barra(t.disponibilidad) }};"></span></div>
+        <table class="pq-table" style="margin-top:14px;">
+          <tr><td>Días cargados</td><td style="text-align:right;font-weight:700;">{{ t.dias_cargados }}</td></tr>
+          <tr><td>Trabajaron / esperados</td><td style="text-align:right;font-weight:700;">{{ t.trabajaron }} / {{ num(t.esperados_a_la_fecha) }}</td></tr>
+          <tr><td>Esperados al cierre de mes</td><td style="text-align:right;font-weight:700;">{{ num(t.esperados_cierre_mes) }}</td></tr>
+          <tr><td>Alertas</td><td style="text-align:right;font-weight:700;" class="{% if t.alertas %}dp-bad{% endif %}">{{ t.alertas }}</td></tr>
+        </table>
+        {% if t.dias_sin_cargar %}
+        <div class="dp-muted" style="margin-top:10px;color:#a16207;">
+          <i class="bi bi-exclamation-circle"></i> {{ t.dias_sin_cargar|length }} día(s) pasados sin cargar:
+          {% for f in t.dias_sin_cargar %}{{ f.day }}{% if not loop.last %}, {% endif %}{% endfor %}
+        </div>
+        {% endif %}
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+
+  {# ── Tabla diaria ── #}
+  <div class="pq-card">
+    <div class="pq-card-header"><i class="bi bi-calendar3" style="color:var(--cyan);"></i>
+      <span class="pq-card-title">Detalle diario</span>
+      <span class="dp-muted" style="margin-left:auto;">Fondo amarillo = domingo o festivo (50% de recursos)</span>
+    </div>
+    <div class="pq-table-wrap">
+      <table class="pq-table">
+        <thead>
+          <tr>
+            <th>Fecha</th><th>Tipo de día</th>
+            {% for s in sedes %}<th style="text-align:center;">{{ nombre_sede[s] }}<br><span style="font-weight:500;text-transform:none;">trabajaron / esperados</span></th><th style="text-align:center;">%</th>{% endfor %}
+            <th style="text-align:center;">Alertas</th><th></th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for f in filas %}
+          {% set cargado = f.sedes.values()|select|list %}
+          <tr class="{% if f.tipo_dia == 'medio' %}dp-row-medio{% endif %}">
+            <td style="white-space:nowrap;font-weight:600;">{{ f.fecha.strftime('%d/%m') }}</td>
+            <td class="dp-muted">{{ f.motivo }}</td>
+            {% for s in sedes %}{% set d = f.sedes[s] %}
+            <td style="text-align:center;">{% if d %}{{ d.recursos_trabajaron }} / {{ num(d.recursos_esperados|float) }}{% else %}<span class="dp-muted">—</span>{% endif %}</td>
+            <td style="text-align:center;font-weight:700;" class="{% if d %}{{ color(d.disponibilidad|float) }}{% endif %}">{% if d %}{{ num(d.disponibilidad|float) }}%{% endif %}</td>
+            {% endfor %}
+            <td style="text-align:center;">
+              {% set n = cargado|sum(attribute='total_alertas') %}
+              {% if cargado %}{% if n %}<span class="badge badge-danger">{{ n }}</span>{% else %}<span class="badge badge-success">0</span>{% endif %}{% endif %}
+            </td>
+            <td>{% if cargado %}<a class="btn btn-secondary btn-sm" href="{{ url_for('disponibilidad.dia', fecha=f.fecha.isoformat()) }}">Ver</a>{% endif %}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,102 @@
+{% extends "disponibilidad/base.html" %}
+{% block title %}Disponibilidad {{ fecha.strftime('%d/%m/%Y') }}{% endblock %}
+
+{% macro color(p) -%}
+  {%- if p >= 95 -%}dp-ok{%- elif p >= 80 -%}dp-mid{%- else -%}dp-bad{%- endif -%}
+{%- endmacro %}
+{% macro num(v) -%}{{ ('%.1f' % v).replace('.0', '') }}{%- endmacro %}
+
+{% block content %}
+{% set primero = registros[sedes[0]] %}
+<div class="pq-page-header">
+  <div class="pq-page-title"><i class="bi bi-calendar-day"></i> Disponibilidad del {{ fecha.strftime('%d/%m/%Y') }}</div>
+  <div class="pq-page-sub">{{ primero.motivo_dia }} · {% if primero.tipo_dia == 'medio' %}50%{% else %}100%{% endif %} de los recursos contratados ·
+    cargado por {{ primero.cargado_por or '—' }} el {{ primero.creado_en.strftime('%d/%m/%Y %H:%M') if primero.creado_en else '—' }}</div>
+  <div class="pq-page-actions">
+    <a href="{{ url_for('disponibilidad.dashboard', mes=fecha.strftime('%Y-%m')) }}" class="btn btn-secondary"><i class="bi bi-arrow-left"></i> Volver al mes</a>
+    {% if current_user.tiene_permiso('disponibilidad.cargar') %}
+    <form method="post" action="{{ url_for('disponibilidad.eliminar_dia', fecha=fecha.isoformat()) }}"
+          onsubmit="return confirm('¿Eliminar la carga del {{ fecha.strftime('%d/%m/%Y') }}?');">
+      <button class="btn btn-danger"><i class="bi bi-trash"></i> Eliminar carga</button>
+    </form>
+    {% endif %}
+  </div>
+</div>
+
+<div class="pq-content">
+
+  {# ── Alertas de validación ── #}
+  {% set total_alertas = registros.values()|sum(attribute='total_alertas') %}
+  {% if total_alertas %}
+  <div class="dp-alert-box">
+    <h4><i class="bi bi-exclamation-octagon-fill"></i> {{ total_alertas }} alerta(s): lo enviado a NEO no coincide con lo que trabajó cada sede</h4>
+    {% for s in sedes %}{% if registros[s].alertas %}
+    <div style="font-size:.8rem;font-weight:700;color:#991b1b;margin-top:8px;">{{ nombre_sede[s] }}</div>
+    <ul>{% for a in registros[s].alertas %}<li>{{ a.mensaje }}</li>{% endfor %}</ul>
+    {% endif %}{% endfor %}
+  </div>
+  {% else %}
+  <div class="flash-msg success" style="margin-bottom:16px;"><i class="bi bi-check-circle-fill"></i>
+    Sin alertas: el Plan NEO coincide con los recursos que trabajaron.</div>
+  {% endif %}
+
+  {# ── Resultado por sede ── #}
+  <div class="dp-sede-grid">
+    {% for s in sedes %}{% set d = registros[s] %}{% set r = d.resumen %}
+    <div class="pq-card">
+      <div class="pq-card-header"><i class="bi bi-geo-alt-fill" style="color:var(--cyan);"></i>
+        <span class="pq-card-title">{{ nombre_sede[s] }}</span></div>
+      <div class="pq-card-body">
+        <div class="dp-big {{ color(d.disponibilidad|float) }}">{{ num(d.disponibilidad|float) }}%</div>
+        <div class="dp-muted" style="margin-top:4px;">{{ d.recursos_trabajaron }} trabajaron de {{ num(d.recursos_esperados|float) }} esperados</div>
+        <table class="pq-table" style="margin-top:14px;">
+          <tr><td>Contratados</td><td style="text-align:right;font-weight:700;">{{ d.recursos_contratados }}</td></tr>
+          <tr><td>Programados en Plan NEO</td><td style="text-align:right;font-weight:700;">{{ d.recursos_plan_neo }}</td></tr>
+          <tr><td>Actividades en el exporte</td><td style="text-align:right;">{{ r.filas_total }}</td></tr>
+          <tr><td class="dp-muted">− Canceladas / suspendidas</td><td style="text-align:right;" class="dp-muted">{{ r.excluidas_estado }}</td></tr>
+          <tr><td class="dp-muted">− Inicio/Fin turno, Alimentación, Formaciones</td><td style="text-align:right;" class="dp-muted">{{ r.excluidas_tipo }}</td></tr>
+          <tr><td>Actividades válidas</td><td style="text-align:right;font-weight:700;">{{ r.actividades_validas }}</td></tr>
+        </table>
+        <div class="dp-muted" style="margin-top:8px;"><i class="bi bi-paperclip"></i> {{ d.archivo_sede }} · {{ d.archivo_neo }}</div>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+
+  {# ── Recursos ── #}
+  {% for s in sedes %}{% set d = registros[s] %}
+  <div class="pq-card" style="margin-bottom:16px;">
+    <div class="pq-card-header"><i class="bi bi-truck" style="color:var(--cyan);"></i>
+      <span class="pq-card-title">Recursos de {{ nombre_sede[s] }}</span></div>
+    <div class="pq-table-wrap">
+      <table class="pq-table">
+        <thead><tr>
+          <th>Recurso</th><th>Brigada</th><th>Llegada sede</th><th style="text-align:center;">En Plan NEO</th>
+          <th style="text-align:center;">Actividades válidas</th><th style="text-align:center;">Horas</th>
+          <th>Inicio – Fin</th><th>Estado</th>
+        </tr></thead>
+        <tbody>
+          {% for x in d.detalle %}
+          <tr>
+            <td style="font-weight:700;">{{ x.recurso }}</td>
+            <td class="dp-muted">{{ x.tipo_brigada or '—' }}</td>
+            <td class="dp-muted">{{ x.hora_llegada or '—' }}</td>
+            <td style="text-align:center;">{% if x.en_plan %}<i class="bi bi-check-lg dp-ok"></i>{% else %}<i class="bi bi-x-lg dp-bad"></i>{% endif %}</td>
+            <td style="text-align:center;">{{ x.actividades }}</td>
+            <td style="text-align:center;">{{ x.horas }}</td>
+            <td class="dp-muted">{% if x.inicio %}{{ x.inicio }} – {{ x.fin }}{% else %}—{% endif %}</td>
+            <td>
+              {% if x.estado == 'ok' %}<span class="badge badge-success">Trabajó</span>
+              {% elif x.estado == 'sin_actividad' %}<span class="badge badge-danger">En plan sin actividad</span>
+              {% elif x.estado == 'no_en_plan' %}<span class="badge badge-warning">Trabajó sin estar en plan</span>
+              {% else %}<span class="badge badge-info">Sin actividad válida</span>{% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% endblock %}

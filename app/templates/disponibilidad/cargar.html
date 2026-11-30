@@ -1,0 +1,97 @@
+{% extends "disponibilidad/base.html" %}
+{% block title %}Cargar archivos{% endblock %}
+
+{% block extra_head %}
+<style>
+.dp-upload-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px;margin-bottom:20px;}
+.dp-upload{position:relative;border:2px dashed var(--border);border-radius:var(--radius);background:var(--surface);
+  padding:22px 18px;text-align:center;cursor:pointer;transition:border-color var(--trans),background var(--trans);}
+.dp-upload:hover{border-color:var(--cyan);background:var(--cyan-light);}
+.dp-upload.listo{border-style:solid;border-color:#16a34a;background:#f0fdf4;}
+.dp-upload input{position:absolute;inset:0;opacity:0;cursor:pointer;}
+.dp-upload i{font-size:2rem;color:var(--cyan);}
+.dp-upload.listo i{color:#16a34a;}
+.dp-upload-title{font-size:1rem;font-weight:800;margin-top:8px;}
+.dp-upload-sub{font-size:.75rem;color:var(--text-muted);margin-top:4px;}
+.dp-upload-file{font-size:.75rem;font-weight:700;color:#15803d;margin-top:8px;word-break:break-all;}
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="pq-page-header">
+  <div class="pq-page-title"><i class="bi bi-cloud-arrow-up-fill"></i> Cargar archivos del día</div>
+  <div class="pq-page-sub">Sube los 3 archivos del mismo día para validar y calcular la disponibilidad</div>
+</div>
+
+<div class="pq-content" style="max-width:980px;">
+  <form method="post" enctype="multipart/form-data" id="formCarga">
+    <div class="dp-upload-grid">
+      {% for campo, titulo, sub in [
+          ('archivo_chaparral', 'Chaparral', 'Exporte de actividades de Chaparral'),
+          ('archivo_espinal',   'Espinal',   'Exporte de actividades de Espinal'),
+          ('archivo_neo',       'NEO',       'Plan Diario NEO enviado'),
+        ] %}
+      <label class="dp-upload" id="box-{{ campo }}">
+        <input type="file" name="{{ campo }}" accept=".xlsx,.xlsm" required
+               onchange="marcar(this, 'box-{{ campo }}')">
+        <i class="bi bi-file-earmark-excel"></i>
+        <div class="dp-upload-title">{{ titulo }}</div>
+        <div class="dp-upload-sub">{{ sub }}</div>
+        <div class="dp-upload-file" data-file></div>
+      </label>
+      {% endfor %}
+    </div>
+
+    <div class="pq-card" style="margin-bottom:16px;">
+      <div class="pq-card-body" style="display:flex;gap:16px;align-items:flex-end;flex-wrap:wrap;">
+        <div class="form-group" style="margin:0;min-width:260px;">
+          <label class="form-label">Tipo de día</label>
+          <select name="tipo_dia" class="form-control form-select">
+            <option value="auto">Automático (domingos y festivos = medio día)</option>
+            <option value="completo">Forzar día completo (100% de recursos)</option>
+            <option value="medio">Forzar medio día (50% de recursos)</option>
+          </select>
+        </div>
+        <button type="submit" class="btn btn-primary" id="btnCalcular" style="padding:10px 20px;">
+          <i class="bi bi-calculator"></i> Validar y calcular
+        </button>
+      </div>
+    </div>
+  </form>
+
+  <div class="pq-card">
+    <div class="pq-card-header"><i class="bi bi-info-circle" style="color:var(--cyan);"></i>
+      <span class="pq-card-title">Qué hace el cálculo</span></div>
+    <div class="pq-card-body" style="font-size:.82rem;color:var(--text-sub);line-height:1.7;">
+      <ul style="padding-left:18px;">
+        <li>Quita las actividades <b>canceladas</b> y <b>suspendidas</b>, y las de tipo
+          <b>Inicio Turno, Alimentación, Fin Turno y Formaciones</b>.</li>
+        <li>Un recurso <b>trabajó</b> si le queda al menos una actividad válida.</li>
+        <li><b>Esperados</b> = recursos contratados de la sede
+          {% for s in sedes %}({{ nombre_sede[s] }}: {{ contratados.get(s, 'sin configurar') }}){% if not loop.last %}, {% endif %}{% endfor %}
+          × 100% (o 50% en domingos y festivos).</li>
+        <li><b>Disponibilidad</b> = trabajaron ÷ esperados (máximo 100%).</li>
+        <li>Valida contra el Plan NEO y genera <b>alertas</b> por recursos programados sin actividad
+          o que trabajaron sin estar en el plan.</li>
+        <li>Si ya existe una carga para esa fecha, se reemplaza.</li>
+      </ul>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+function marcar(input, boxId) {
+  const box = document.getElementById(boxId);
+  const nombre = input.files.length ? input.files[0].name : "";
+  box.classList.toggle("listo", !!nombre);
+  box.querySelector("[data-file]").textContent = nombre;
+}
+document.getElementById("formCarga").addEventListener("submit", () => {
+  const b = document.getElementById("btnCalcular");
+  b.disabled = true;
+  b.innerHTML = '<i class="bi bi-hourglass-split"></i> Calculando...';
+});
+</script>
+{% endblock %}
