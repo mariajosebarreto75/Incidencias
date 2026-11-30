@@ -374,28 +374,76 @@ def eliminar_dia(fecha):
 @login_required
 def configuracion():
     _require("disponibilidad.cargar")
+    hoy = date.today()
     if request.method == "POST":
+        valores = {}
         for s in ds.SEDES:
             valor = request.form.get(f"contratados_{s}", "").strip()
             if not valor.isdigit():
                 flash(f"El valor de {NOMBRE_SEDE[s]} debe ser un número entero.", "danger")
                 return redirect(url_for("disponibilidad.configuracion"))
+            valores[s] = int(valor)
+        desde = None
+        if request.form.get("recalcular"):
+            try:
+                desde = date.fromisoformat(request.form.get("desde", ""))
+            except ValueError:
+                flash("La fecha desde la cual recalcular no es válida.", "danger")
+                return redirect(url_for("disponibilidad.configuracion"))
+
+        for s, v in valores.items():
             reg = DispSede.query.filter_by(sede=s).first() or DispSede(sede=s)
-            reg.recursos_contratados = int(valor)
+            reg.recursos_contratados = v
             reg.actualizado_por = current_user.nombre_completo
             db.session.add(reg)
+
+        msg = "Recursos contratados actualizados."
+        if desde:
+            n = recalcular_dias_guardados(valores, desde)
+            msg += (f" Se recalcularon {n} registro(s) cargados desde el "
+                    f"{desde.strftime('%d/%m/%Y')}.") if n else \
+                   f" No había días cargados desde el {desde.strftime('%d/%m/%Y')}."
+        else:
+            msg += " Los días ya cargados no se modificaron."
         db.session.commit()
-        flash("Recursos contratados actualizados. Aplican a las próximas cargas.", "success")
+        flash(msg, "success")
         return redirect(url_for("disponibilidad.configuracion"))
 
-    hoy = date.today()
     return render_template(
         "disponibilidad/configuracion.html",
         registros={s.sede: s for s in DispSede.query.all()},
         sedes=ds.SEDES, nombre_sede=NOMBRE_SEDE,
         festivos=sorted(ds.festivos_colombia(hoy.year).items()), anio=hoy.year,
         alias=DispAlias.query.order_by(DispAlias.codigo).all(),
+        desde_default=hoy.replace(day=1).isoformat(),
     )
+
+
+def recalcular_dias_guardados(contratados: dict, desde: date) -> int:
+    """
+    Aplica los recursos contratados nuevos a los días ya guardados desde `desde`:
+    recalcula esperados, disponibilidad y la alerta Plan NEO vs. contrato.
+    El tipo de día (completo/medio) y los recursos que trabajaron no cambian.
+    """
+    n = 0
+    for dia in DispDia.query.filter(DispDia.fecha >= desde).all():
+        if dia.sede not in contratados:
+            continue
+        c = contratados[dia.sede]
+        esperados = round(c * float(dia.factor), 2)
+        cumplidos = min(dia.recursos_trabajaron, esperados)
+        dia.recursos_contratados = c
+        dia.recursos_esperados = esperados
+        dia.disponibilidad = round(cumplidos / esperados * 100, 2) if esperados else 0
+        alertas = [a for a in dia.alertas if a.get("tipo") != "plan_vs_contrato"]
+        if dia.recursos_plan_neo != c:
+            alertas.append({"tipo": "plan_vs_contrato", "recurso": "",
+                            "mensaje": f"El Plan NEO tiene {dia.recursos_plan_neo} recursos y el "
+                                       f"contrato {c}."})
+        dia.alertas_json = json.dumps(alertas, ensure_ascii=False)
+        dia.total_alertas = len(alertas)
+        n += 1
+    return n
 
 
 @disp_bp.route("/alias/<int:alias_id>/eliminar", methods=["POST"])

@@ -25,11 +25,24 @@
                  style="max-width:160px;font-size:1.1rem;font-weight:700;">
         </div>
         {% endfor %}
+        <div style="background:var(--surface-2);border:1px solid var(--border);border-radius:8px;padding:12px 14px;margin-bottom:16px;">
+          <label style="display:flex;align-items:center;gap:8px;font-size:.82rem;font-weight:700;cursor:pointer;">
+            <input type="checkbox" name="recalcular" value="1" checked
+                   onchange="document.getElementById('desde').disabled = !this.checked">
+            Aplicar también a los días ya cargados desde
+            <input type="date" name="desde" id="desde" value="{{ desde_default }}" class="form-control"
+                   style="width:auto;padding:4px 8px;">
+          </label>
+          <div class="dp-muted" style="margin-top:6px;">
+            Se recalculan los esperados y el % de disponibilidad de esos días con el valor nuevo.
+            Desmárcalo si el contrato cambió solo hacia adelante y los días anteriores deben quedar como estaban.
+          </div>
+        </div>
         <button type="submit" class="btn btn-primary"><i class="bi bi-check-circle"></i> Guardar</button>
       </form>
       <p class="dp-muted" style="margin-top:14px;line-height:1.6;">
         Día normal: se esperan todos los recursos contratados. Domingo o festivo: se espera la mitad.
-        Los cambios aplican a las cargas nuevas; para recalcular un día ya cargado, vuelve a subir sus archivos.
+        Las cargas nuevas siempre usan el valor configurado aquí.
       </p>
     </div>
   </div>
