@@ -396,22 +396,66 @@ def personas():
     return render_template("admin/personas.html", personas=lista)
 
 
+def _parse_salario(valor):
+    """
+    Convierte el salario escrito en el formulario a número.
+    Acepta '1750000', '1.750.000', '$ 1.750.000', '1,750,000' y '1750000,50'.
+    Devuelve None si viene vacío; lanza ValueError si no es un número.
+    """
+    if valor is None or (isinstance(valor, str) and not valor.strip()):
+        return None
+    if isinstance(valor, (int, float)):
+        return float(valor)
+    import re
+    s = re.sub(r"[^\d,.]", "", str(valor))
+    if not s:
+        raise ValueError(valor)
+    if re.fullmatch(r"\d{1,3}([.,]\d{3})+", s):          # separadores de miles
+        return float(re.sub(r"[.,]", "", s))
+    m = re.fullmatch(r"(\d{1,3}(?:\.\d{3})+|\d+),(\d{1,2})", s)   # 1.750.000,50
+    if m:
+        return float(m.group(1).replace(".", "") + "." + m.group(2))
+    return float(s)
+
+
+def _validar_persona(nombre, cargo, salario_raw):
+    """Valida longitudes y salario. Devuelve (salario, mensaje_error)."""
+    if len(nombre) > 200:
+        return None, "El nombre no puede tener más de 200 caracteres"
+    if len(cargo) > 150:
+        return None, "El cargo no puede tener más de 150 caracteres"
+    try:
+        return _parse_salario(salario_raw), None
+    except ValueError:
+        return None, f"El salario «{salario_raw}» no es un número válido (ej. 1750000 o 1.750.000)"
+
+
 @admin_bp.route("/api/personas", methods=["POST"])
 @admin_required
 def api_crear_persona():
     """Registra una nueva persona con cédula, nombre y cargo."""
     d = request.get_json() or {}
-    doc    = (d.get("Documento") or "").strip()
-    nombre = (d.get("Nombre") or "").strip()
-    cargo  = (d.get("Cargo") or "").strip()
+    doc    = str(d.get("Documento") or "").strip()
+    nombre = str(d.get("Nombre") or "").strip()
+    cargo  = str(d.get("Cargo") or "").strip()
     if not all([doc, nombre, cargo]):
         return jsonify({"success": False, "mensaje": "Cédula, nombre y cargo son requeridos"}), 400
+    if len(doc) > 50:
+        return jsonify({"success": False, "mensaje": "La cédula no puede tener más de 50 caracteres"}), 400
+    salario, error = _validar_persona(nombre, cargo, d.get("Salario"))
+    if error:
+        return jsonify({"success": False, "mensaje": error}), 400
     if Persona.query.filter_by(Documento=doc).first():
         return jsonify({"success": False, "mensaje": "Esa cédula ya está registrada"}), 400
-    p = Persona(Documento=doc, Nombre=nombre, Cargo=cargo,
-                Salario=d.get("Salario") or None)
+    p = Persona(Documento=doc, Nombre=nombre, Cargo=cargo, Salario=salario)
     db.session.add(p)
-    db.session.commit()
+    try:
+        db.session.commit()
+    except Exception as exc:
+        db.session.rollback()
+        current_app.logger.exception("Error creando persona %s", doc)
+        return jsonify({"success": False,
+                        "mensaje": f"No se pudo guardar la persona: {str(exc).splitlines()[0]}"}), 500
     return jsonify({"success": True, "id": p.id})
 
 
@@ -423,10 +467,22 @@ def api_editar_persona(id):
     if not p:
         return jsonify({"success": False}), 404
     d = request.get_json() or {}
-    p.Nombre  = (d.get("Nombre") or p.Nombre).strip()
-    p.Cargo   = (d.get("Cargo") or p.Cargo).strip()
-    p.Salario = d.get("Salario") or p.Salario
-    db.session.commit()
+    nombre = str(d.get("Nombre") or p.Nombre).strip()
+    cargo  = str(d.get("Cargo") or p.Cargo).strip()
+    salario, error = _validar_persona(nombre, cargo, d.get("Salario"))
+    if error:
+        return jsonify({"success": False, "mensaje": error}), 400
+    p.Nombre = nombre
+    p.Cargo  = cargo
+    if salario is not None:
+        p.Salario = salario
+    try:
+        db.session.commit()
+    except Exception as exc:
+        db.session.rollback()
+        current_app.logger.exception("Error editando persona %s", id)
+        return jsonify({"success": False,
+                        "mensaje": f"No se pudo guardar la persona: {str(exc).splitlines()[0]}"}), 500
     return jsonify({"success": True})
 
 
