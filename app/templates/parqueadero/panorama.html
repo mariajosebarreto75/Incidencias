@@ -1,0 +1,166 @@
+{% extends "parqueadero/base.html" %}
+{% block title %}Panorama de servicios{% endblock %}
+
+{% block extra_head %}
+<style>
+.pn-presets{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:10px;}
+.pn-chip{padding:5px 12px;border-radius:20px;border:1.5px solid var(--border);background:var(--surface);font-size:.75rem;font-weight:600;color:var(--text-sub);}
+.pn-chip:hover{border-color:var(--cyan);color:var(--cyan);}
+.pn-chip.on{background:var(--cyan);border-color:var(--cyan);color:#fff;}
+.pq-kpi-value.sm{font-size:1.15rem;}
+.pn-cmp td,.pn-cmp th{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums;}
+.pn-cmp td:first-child,.pn-cmp th:first-child{text-align:left;white-space:normal;}
+.pn-cmp tr.fuerte td{font-weight:800;background:var(--surface-2);}
+.pn-cmp tr.sep td{border-top:2px solid var(--border);}
+.pn-lav{color:#0891b2;} .pn-mec{color:#b45309;}
+.pn-bar{display:flex;height:8px;border-radius:5px;overflow:hidden;background:var(--surface-2);min-width:90px;}
+.pn-bar span{display:block;height:100%;}
+.pn-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px;}
+.pn-tipo{border-top:4px solid;}
+.pn-row{display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px dashed var(--border);font-size:.82rem;}
+.pn-row b{font-variant-numeric:tabular-nums;}
+.pn-row:last-child{border-bottom:none;}
+@media(max-width:900px){.pn-grid{grid-template-columns:1fr;}}
+</style>
+{% endblock %}
+
+{% block content %}
+{% set L = p.por_tipo.lavada %}{% set M = p.por_tipo.mecanica %}{% set T = p.total %}
+<div class="pq-page-header">
+  <div class="pq-page-title"><i class="bi bi-bar-chart-line-fill"></i> Panorama de servicios</div>
+  <div class="pq-page-sub">Lavadas vs mecánica · {{ rango.etiqueta }}</div>
+  <div class="pq-page-actions">
+    <a href="{{ url_for('parq_servicios.servicios', desde=rango.desde, hasta=rango.hasta) }}" class="btn btn-primary"><i class="bi bi-list-ul"></i> Ver servicios del periodo</a>
+    <a href="{{ url_for('parq_servicios.exportar_servicios', desde=rango.desde, hasta=rango.hasta) }}" class="btn btn-secondary" style="color:#fff;border-color:rgba(255,255,255,.3);background:rgba(255,255,255,.1);"><i class="bi bi-file-earmark-excel"></i> Excel</a>
+  </div>
+</div>
+
+<div class="pq-content">
+  <div class="pn-presets">
+    {% for pr in rango.presets %}
+    <a href="{{ url_for('parq_servicios.panorama_servicios', desde=pr.desde, hasta=pr.hasta) }}" class="pn-chip {{ 'on' if pr.activo }}">{{ pr.label }}</a>
+    {% endfor %}
+  </div>
+  <form method="get" class="pq-filters">
+    <label class="form-label" style="margin:0;">Desde</label>
+    <input type="date" name="desde" value="{{ rango.desde }}" class="form-control">
+    <label class="form-label" style="margin:0;">Hasta</label>
+    <input type="date" name="hasta" value="{{ rango.hasta }}" class="form-control">
+    <button class="btn btn-secondary"><i class="bi bi-arrow-repeat"></i> Ver periodo</button>
+  </form>
+
+  <div class="pq-kpi-row">
+    <div class="pq-kpi">
+      <div class="pq-kpi-label">Total servicios</div>
+      <div class="pq-kpi-value sm">{{ cop(T.total) }}</div>
+      <div class="pq-kpi-sub">{{ T.cantidad }} servicio(s)</div>
+    </div>
+    <div class="pq-kpi">
+      <div class="pq-kpi-label">Mi ganancia neta</div>
+      <div class="pq-kpi-value sm" style="color:#15803d;">{{ cop(T.ganancia_neta) }}</div>
+      <div class="pq-kpi-sub">Mi mano de obra + utilidad de materiales − consumibles</div>
+    </div>
+    <div class="pq-kpi">
+      <div class="pq-kpi-label">Parte {{ cfg.nombre_socio }}</div>
+      <div class="pq-kpi-value sm" style="color:#7c3aed;">{{ cop(T.socio) }}</div>
+      <div class="pq-kpi-sub">De lo cobrado: {{ cop(T.socio_cobrado) }}</div>
+    </div>
+    <div class="pq-kpi">
+      <div class="pq-kpi-label">Pendiente de cobro</div>
+      <div class="pq-kpi-value sm" style="{% if T.pendiente %}color:#b91c1c;{% endif %}">{{ cop(T.pendiente) }}</div>
+      <div class="pq-kpi-sub">{{ T.pendiente_n }} servicio(s) sin pagar</div>
+    </div>
+    <div class="pq-kpi">
+      <div class="pq-kpi-label">Sin facturar</div>
+      <div class="pq-kpi-value sm" style="{% if T.sin_facturar %}color:#b45309;{% endif %}">{{ cop(T.sin_facturar) }}</div>
+      <div class="pq-kpi-sub">{{ T.sin_facturar_n }} servicio(s)
+        {% if T.sin_facturar_n %}· <a href="{{ url_for('parq_servicios.nueva_factura', desde=rango.desde, hasta=rango.hasta) }}" style="color:var(--cyan);font-weight:700;">Facturar</a>{% endif %}</div>
+    </div>
+  </div>
+
+  {# ── Tarjetas por tipo ── #}
+  <div class="pn-grid">
+    {% for clave, R, color, icono in [('lavada', L, '#0891b2', 'bi-droplet-fill'), ('mecanica', M, '#b45309', 'bi-wrench-adjustable')] %}
+    <div class="pq-card pn-tipo" style="border-top-color:{{ color }};">
+      <div class="pq-card-header"><i class="bi {{ icono }}" style="color:{{ color }};"></i>
+        <span class="pq-card-title">{{ tipos[clave] }}</span>
+        <span class="pq-kpi-sub" style="margin-left:auto;">{{ R.cantidad }} servicio(s){% if T.total %} · {{ (R.total / T.total * 100)|round|int }}% del total{% endif %}</span></div>
+      <div class="pq-card-body" style="padding:12px 20px;">
+        <div class="pn-row"><span>Total cobrado al cliente</span><b>{{ cop(R.total) }}</b></div>
+        <div class="pn-row"><span>{{ 'Valor lavadas' if clave == 'lavada' else 'Mano de obra' }}</span><b>{{ cop(R.mano_obra) }}</b></div>
+        <div class="pn-row"><span style="padding-left:12px;">Mi parte</span><b style="color:#15803d;">{{ cop(R.propio_mano_obra) }}</b></div>
+        <div class="pn-row"><span style="padding-left:12px;">{{ cfg.nombre_socio }}</span><b style="color:#7c3aed;">{{ cop(R.socio) }}</b></div>
+        {% if clave == 'mecanica' %}
+        <div class="pn-row"><span>Venta de materiales</span><b>{{ cop(R.materiales) }}</b></div>
+        <div class="pn-row"><span style="padding-left:12px;">Costo de insumos usados</span><b>− {{ cop(R.costo_materiales) }}</b></div>
+        <div class="pn-row"><span style="padding-left:12px;">Utilidad de materiales</span><b style="color:#15803d;">{{ cop(R.utilidad_materiales) }}{% if R.materiales %} ({{ (R.utilidad_materiales / R.materiales * 100)|round|int }}%){% endif %}</b></div>
+        {% if R.materiales_sin_costo > 0 %}<div class="pq-kpi-sub" style="padding:2px 0 6px;"><i class="bi bi-info-circle"></i> {{ cop(R.materiales_sin_costo) }} en materiales manuales o de consumo libre, sin costo por servicio.</div>{% endif %}
+        {% endif %}
+        <div class="pn-row"><span>Consumibles comprados (gasto)</span><b>− {{ cop(R.consumibles) }}</b></div>
+        <div class="pn-row" style="font-size:.92rem;"><span><b>Mi ganancia neta</b></span><b style="color:#15803d;">{{ cop(R.ganancia_neta) }}</b></div>
+        <div class="pn-row"><span>Cobrado / pendiente</span><b>{{ cop(R.cobrado) }} / <span style="{% if R.pendiente %}color:#b91c1c;{% endif %}">{{ cop(R.pendiente) }}</span></b></div>
+        <div class="pn-row"><span>Sin facturar</span><b style="{% if R.sin_facturar %}color:#b45309;{% endif %}">{{ cop(R.sin_facturar) }} ({{ R.sin_facturar_n }})</b></div>
+        <div style="margin-top:10px;">
+          <a href="{{ url_for('parq_servicios.servicios', tipo=clave, desde=rango.desde, hasta=rango.hasta) }}" class="btn btn-sm btn-secondary"><i class="bi bi-list-ul"></i> Ver {{ tipos[clave]|lower }}</a>
+        </div>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+  {% if T.consumibles_general %}
+  <div class="pq-kpi-sub" style="margin:-6px 0 16px;"><i class="bi bi-info-circle"></i> Además hay {{ cop(T.consumibles_general) }} en consumibles de área "General", que solo se restan en el total.</div>
+  {% endif %}
+
+  {# ── Mes a mes ── #}
+  <div class="pq-card">
+    <div class="pq-card-header"><i class="bi bi-calendar3" style="color:var(--cyan);"></i><span class="pq-card-title">Mes a mes</span>
+      <span class="pq-kpi-sub" style="margin-left:auto;"><span class="pn-lav">■</span> Lavadas <span class="pn-mec" style="margin-left:8px;">■</span> Mecánica</span></div>
+    <div class="pq-table-wrap">
+      <table class="pq-table pn-cmp">
+        <thead><tr>
+          <th>Mes</th><th class="pn-lav">Lavadas</th><th class="pn-mec">Mecánica</th><th>Total</th><th></th>
+          <th>Mi ganancia neta</th><th>{{ cfg.nombre_socio }}</th><th>Pendiente cobro</th><th>Sin facturar</th><th></th>
+        </tr></thead>
+        <tbody>
+        {% set maximo = p.meses|map(attribute='total')|map(attribute='total')|max if p.meses else 0 %}
+        {% for m in p.meses %}
+        {% set ml = m.tipos.lavada %}{% set mm = m.tipos.mecanica %}
+        <tr>
+          <td><b>{{ m.label }}</b></td>
+          <td>{{ cop(ml.total) }}<div class="pq-kpi-sub">{{ ml.cantidad }} lavada(s)</div></td>
+          <td>{{ cop(mm.total) }}<div class="pq-kpi-sub">{{ mm.cantidad }} servicio(s)</div></td>
+          <td><b>{{ cop(m.total.total) }}</b></td>
+          <td style="width:120px;">
+            {% if maximo %}
+            <div class="pn-bar" style="width:{{ [m.total.total / maximo * 100, 2]|max }}%;">
+              {% if m.total.total %}
+              <span style="width:{{ ml.total / m.total.total * 100 }}%;background:#0891b2;"></span>
+              <span style="width:{{ mm.total / m.total.total * 100 }}%;background:#b45309;"></span>
+              {% endif %}
+            </div>
+            {% endif %}
+          </td>
+          <td style="color:#15803d;font-weight:700;">{{ cop(m.ganancia_neta) }}{% if m.consumibles %}<div class="pq-kpi-sub">consumibles −{{ cop(m.consumibles) }}</div>{% endif %}</td>
+          <td style="color:#7c3aed;">{{ cop(m.total.socio) }}</td>
+          <td style="{% if m.total.pendiente %}color:#b91c1c;font-weight:700;{% endif %}">{{ cop(m.total.pendiente) }}</td>
+          <td style="{% if m.total.sin_facturar %}color:#b45309;font-weight:700;{% endif %}">{{ cop(m.total.sin_facturar) }}
+            {% if m.total.sin_facturar_n %}<div><a href="{{ url_for('parq_servicios.nueva_factura', desde=m.desde.isoformat(), hasta=m.hasta.isoformat()) }}" style="color:var(--cyan);font-size:.72rem;font-weight:700;">Facturar {{ m.total.sin_facturar_n }}</a></div>{% endif %}</td>
+          <td><a href="{{ url_for('parq_servicios.servicios', desde=m.desde.isoformat(), hasta=m.hasta.isoformat()) }}" class="btn btn-sm btn-secondary" title="Ver servicios del mes"><i class="bi bi-eye"></i></a></td>
+        </tr>
+        {% endfor %}
+        <tr class="fuerte sep">
+          <td>Total</td>
+          <td>{{ cop(L.total) }}<div class="pq-kpi-sub">{{ L.cantidad }}</div></td>
+          <td>{{ cop(M.total) }}<div class="pq-kpi-sub">{{ M.cantidad }}</div></td>
+          <td>{{ cop(T.total) }}</td><td></td>
+          <td style="color:#15803d;">{{ cop(T.ganancia_neta) }}</td>
+          <td style="color:#7c3aed;">{{ cop(T.socio) }}</td>
+          <td>{{ cop(T.pendiente) }}</td>
+          <td>{{ cop(T.sin_facturar) }}</td><td></td>
+        </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}

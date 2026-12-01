@@ -1,0 +1,148 @@
+{% extends "parqueadero/base.html" %}
+{% block title %}{{ 'Editar' if ins.id else 'Nuevo' }} insumo{% endblock %}
+
+{% block extra_head %}
+<style>
+.if-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;}
+.if-opt{display:flex;gap:10px;align-items:flex-start;padding:12px;border:1.5px solid var(--border);border-radius:10px;cursor:pointer;flex:1;}
+.if-opt input{width:18px;height:18px;margin-top:2px;}
+.if-opt.on{border-color:var(--cyan);background:var(--cyan-light);}
+.if-calc{padding:12px 14px;background:var(--surface-2);border-radius:10px;font-size:.84rem;}
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="pq-page-header">
+  <div class="pq-page-title"><i class="bi bi-box-seam"></i> {{ 'Editar ' ~ ins.nombre if ins.id else 'Nuevo insumo' }}</div>
+  <div class="pq-page-sub">Repuesto, aceite, filtro, jabón… lo que compras para mecánica o lavadas</div>
+</div>
+
+<div class="pq-content" style="max-width:860px;">
+  <form method="post" autocomplete="off">
+    <div class="pq-card" style="margin-bottom:16px;">
+      <div class="pq-card-body">
+        <div class="form-group"><label class="form-label">Nombre *</label>
+          <input name="nombre" class="form-control" required maxlength="150" value="{{ request.form.nombre or ins.nombre or '' }}" placeholder="Ej. Aceite 20W50 galón, Filtro de aceite CG150"></div>
+        <div class="if-row">
+          <div class="form-group"><label class="form-label">Área</label>
+            <select name="area" class="form-control form-select">
+              {% for k, v in areas.items() %}<option value="{{ k }}" {{ 'selected' if ins.area == k }}>{{ v }}</option>{% endfor %}
+            </select></div>
+          <div class="form-group"><label class="form-label">Categoría</label>
+            <input name="categoria" class="form-control" list="ifCats" value="{{ ins.categoria or '' }}" placeholder="Aceites, filtros, frenos…">
+            <datalist id="ifCats"><option>Aceites</option><option>Filtros</option><option>Frenos</option><option>Lubricantes</option>
+              <option>Eléctricos</option><option>Llantas y neumáticos</option><option>Transmisión</option><option>Limpieza</option></datalist></div>
+          <div class="form-group"><label class="form-label">Unidad</label>
+            <input name="unidad" class="form-control" list="ifUnis" value="{{ ins.unidad or 'und' }}">
+            <datalist id="ifUnis">{% for u in unidades %}<option>{{ u }}</option>{% endfor %}</datalist></div>
+        </div>
+
+        <label class="form-label">¿Cómo se maneja?</label>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:16px;">
+          <label class="if-opt {{ 'on' if ins.descontable }}">
+            <input type="radio" name="descontable" value="1" {{ 'checked' if ins.descontable }}>
+            <div><b style="font-size:.86rem;">Se descuenta del inventario</b>
+              <div class="pq-kpi-sub">Cada vez que lo uses en una mecánica baja el stock y se calcula cuánto te dejó. Ej. aceite, filtros, pastillas.</div></div>
+          </label>
+          <label class="if-opt {{ 'on' if not ins.descontable }}">
+            <input type="radio" name="descontable" value="0" {{ 'checked' if not ins.descontable }}>
+            <div><b style="font-size:.86rem;">Consumo libre (no descontable)</b>
+              <div class="pq-kpi-sub">No se sabe cuánto se gasta por moto. Ej. grasa y lubricante de cadena, jabón. Su compra cuenta como gasto del mes.</div></div>
+          </label>
+        </div>
+      </div>
+    </div>
+
+    <div class="pq-card" style="margin-bottom:16px;">
+      <div class="pq-card-header"><i class="bi bi-cash-coin" style="color:#15803d;"></i><span class="pq-card-title">Costo, precio y margen</span></div>
+      <div class="pq-card-body">
+        <div class="if-row">
+          <div class="form-group"><label class="form-label">Costo por {{ ins.unidad or 'unidad' }} {{ '(promedio de compras)' if tiene_compras }}</label>
+            {% if tiene_compras %}
+            <input class="form-control" value="{{ cop(ins.costo_promedio) }}" disabled>
+            <div class="pq-kpi-sub">Se calcula solo con las compras registradas.</div>
+            {% else %}
+            <input name="costo_unitario" id="ifCosto" class="form-control" inputmode="numeric"
+                   value="{{ '{:,.0f}'.format(ins.costo_promedio|float).replace(',', '.') if ins.costo_promedio else '' }}" placeholder="Ej. 32.000">
+            {% endif %}
+          </div>
+          <div class="form-group"><label class="form-label">Precio de venta por {{ ins.unidad or 'unidad' }}</label>
+            <input name="precio_venta" id="ifPrecio" class="form-control" inputmode="numeric"
+                   value="{{ '{:,.0f}'.format(ins.precio_venta|float).replace(',', '.') if ins.precio_venta else '' }}" placeholder="Ej. 45.000"></div>
+          <div class="form-group"><label class="form-label">Avisar cuando queden</label>
+            <input name="stock_minimo" class="form-control" inputmode="decimal" value="{{ '%g' % (ins.stock_minimo|float) if ins.stock_minimo else '' }}" placeholder="Ej. 2"></div>
+        </div>
+        <div class="if-calc" id="ifCalc" data-costo="{{ ins.costo_promedio|float if tiene_compras else '' }}"></div>
+      </div>
+    </div>
+
+    {% if not ins.id %}
+    <div class="pq-card" style="margin-bottom:16px;">
+      <div class="pq-card-header"><i class="bi bi-boxes" style="color:var(--cyan);"></i><span class="pq-card-title">Lo que tienes hoy (opcional)</span></div>
+      <div class="pq-card-body">
+        <div class="if-row">
+          <div class="form-group"><label class="form-label">Cantidad en existencia</label>
+            <input name="stock_inicial" class="form-control" inputmode="decimal" placeholder="0"></div>
+          <div class="form-group"><label class="form-label">Fecha</label>
+            <input type="date" name="fecha_inicial" class="form-control" value="{{ hoy.isoformat() }}"></div>
+        </div>
+        <div class="pq-kpi-sub">Queda como "Inventario inicial" con el costo de arriba. Las compras siguientes regístralas en "Registrar compra".</div>
+      </div>
+    </div>
+    {% endif %}
+
+    <div class="pq-card" style="margin-bottom:16px;">
+      <div class="pq-card-body">
+        <div class="form-group" {% if not ins.id %}style="margin:0;"{% endif %}><label class="form-label">Notas</label>
+          <textarea name="notas" class="form-control" rows="2" placeholder="Referencia, marca, para qué motos sirve…">{{ ins.notas or '' }}</textarea></div>
+        {% if ins.id %}
+        <label style="display:flex;align-items:center;gap:8px;font-weight:600;font-size:.84rem;cursor:pointer;">
+          <input type="checkbox" name="activo" value="1" {{ 'checked' if ins.activo }} style="width:17px;height:17px;"> Activo (aparece para elegir en mecánica)
+        </label>
+        {% endif %}
+      </div>
+    </div>
+
+    <div style="display:flex;gap:8px;flex-wrap:wrap;">
+      <button class="btn btn-primary" style="padding:10px 22px;"><i class="bi bi-check-circle"></i> Guardar</button>
+      {% if not ins.id %}<button name="otro" value="1" class="btn btn-secondary">Guardar y crear otro</button>{% endif %}
+      <a href="{{ url_for('parq_inventario.ver_insumo', iid=ins.id) if ins.id else url_for('parq_inventario.inventario') }}" class="btn btn-secondary">Cancelar</a>
+    </div>
+  </form>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+function num(v) {
+  let s = String(v || "").replace(/[^\d,.]/g, "");
+  if (!s) return 0;
+  if (/^\d{1,3}([.,]\d{3})+$/.test(s)) return +s.replace(/[.,]/g, "");
+  const m = s.match(/^(\d{1,3}(?:\.\d{3})+|\d+),(\d{1,2})$/);
+  if (m) return +(m[1].replace(/\./g, "") + "." + m[2]);
+  return +s || 0;
+}
+const cop = v => (v < 0 ? "-$" : "$") + Math.abs(Math.round(v)).toLocaleString("es-CO");
+const calc = document.getElementById("ifCalc");
+function margen() {
+  const c = document.getElementById("ifCosto") ? num(document.getElementById("ifCosto").value) : +calc.dataset.costo || 0;
+  const p = num(document.getElementById("ifPrecio").value);
+  const libre = document.querySelector("input[name=descontable][value='0']").checked;
+  if (libre) {
+    calc.innerHTML = "Consumo libre: el precio de venta es lo que cobras <b>por uso</b> (ej. engrase de cadena). " +
+      "Como no se sabe cuánto se gasta por moto, la ganancia se ve en el Panorama: lo cobrado menos lo comprado en el mes.";
+    return;
+  }
+  if (!p) { calc.innerHTML = "Ingresa el precio de venta para ver cuánto te deja."; return; }
+  const g = p - c;
+  calc.innerHTML = `Lo compras en <b>${cop(c)}</b>, lo vendes en <b>${cop(p)}</b> → te deja <b style="color:${g >= 0 ? "#15803d" : "#b91c1c"}">${cop(g)}</b>` +
+    ` · margen <b>${Math.round(g / p * 100)}%</b> de la venta` + (c ? ` · <b>${Math.round(g / c * 100)}%</b> sobre el costo` : "");
+}
+document.addEventListener("input", margen);
+document.querySelectorAll("input[name=descontable]").forEach(r => r.addEventListener("change", () => {
+  document.querySelectorAll(".if-opt").forEach(l => l.classList.toggle("on", l.querySelector("input").checked));
+  margen();
+}));
+margen();
+</script>
+{% endblock %}

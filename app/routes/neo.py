@@ -389,6 +389,10 @@ def home_neo():
                               "url": url_for("parq_servicios.servicios"), "desc": "Servicios, reparto 60/40 y pagos"})
             parq_items.append({"label": "Facturas", "icon": "bi-receipt",
                               "url": url_for("parq_servicios.facturas"), "desc": "Facturas de venta de servicios"})
+            parq_items.append({"label": "Panorama servicios", "icon": "bi-bar-chart-line",
+                              "url": url_for("parq_servicios.panorama_servicios"), "desc": "Lavadas vs mecánica por meses"})
+            parq_items.append({"label": "Inventario insumos", "icon": "bi-box-seam",
+                              "url": url_for("parq_inventario.inventario"), "desc": "Compras, stock y margen"})
         if u.tiene_permiso("parqueadero.reportes"):
             parq_items.append({"label": "Reportes", "icon": "bi-file-earmark-bar-graph",
                                 "url": url_for("parqueadero.reportes"), "desc": "Resumen mensual y exportar"})
@@ -1664,6 +1668,10 @@ def home_otros():
                               "url": url_for("parq_servicios.servicios"), "desc": "Servicios, reparto 60/40 y pagos"})
             parq_items_o.append({"label": "Facturas", "icon": "bi-receipt",
                               "url": url_for("parq_servicios.facturas"), "desc": "Facturas de venta de servicios"})
+            parq_items_o.append({"label": "Panorama servicios", "icon": "bi-bar-chart-line",
+                              "url": url_for("parq_servicios.panorama_servicios"), "desc": "Lavadas vs mecánica por meses"})
+            parq_items_o.append({"label": "Inventario insumos", "icon": "bi-box-seam",
+                              "url": url_for("parq_inventario.inventario"), "desc": "Compras, stock y margen"})
         if u.tiene_permiso("parqueadero.reportes"):
             parq_items_o.append({"label": "Reportes", "icon": "bi-file-earmark-bar-graph",
                                   "url": url_for("parqueadero.reportes"), "desc": "Resumen mensual y exportar"})

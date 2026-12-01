@@ -12,6 +12,10 @@
 .sv-pay-form.open{display:flex;}
 .sv-pay-form .form-control{width:auto;padding:4px 6px;font-size:.75rem;}
 .pq-kpi-value.sm{font-size:1.15rem;}
+.sv-presets{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:10px;}
+.sv-chip{padding:5px 12px;border-radius:20px;border:1.5px solid var(--border);background:var(--surface);font-size:.75rem;font-weight:600;color:var(--text-sub);}
+.sv-chip:hover{border-color:var(--cyan);color:var(--cyan);}
+.sv-chip.on{background:var(--cyan);border-color:var(--cyan);color:#fff;}
 </style>
 {% endblock %}
 
@@ -27,14 +31,25 @@
     <a href="{{ url_for('parq_servicios.nuevo_servicio', tipo='lavada') }}" class="btn btn-primary"><i class="bi bi-droplet"></i> Nueva lavada</a>
     <a href="{{ url_for('parq_servicios.nuevo_servicio', tipo='mecanica') }}" class="btn btn-primary"><i class="bi bi-wrench"></i> Nueva mecánica</a>
     <a href="{{ url_for('parq_servicios.nueva_factura') }}" class="btn btn-secondary" style="color:#fff;border-color:rgba(255,255,255,.3);background:rgba(255,255,255,.1);"><i class="bi bi-receipt"></i> Facturar</a>
-    <a href="{{ url_for('parq_servicios.exportar_servicios', mes=mes_param) }}" class="btn btn-secondary" style="color:#fff;border-color:rgba(255,255,255,.3);background:rgba(255,255,255,.1);"><i class="bi bi-file-earmark-excel"></i> Excel del mes</a>
+    <a href="{{ url_for('parq_servicios.panorama_servicios', desde=rango.desde, hasta=rango.hasta) }}" class="btn btn-secondary" style="color:#fff;border-color:rgba(255,255,255,.3);background:rgba(255,255,255,.1);"><i class="bi bi-bar-chart-line"></i> Panorama</a>
+    <a href="{{ url_for('parq_servicios.exportar_servicios', desde=rango.desde, hasta=rango.hasta, tipo=tipo) }}" class="btn btn-secondary" style="color:#fff;border-color:rgba(255,255,255,.3);background:rgba(255,255,255,.1);"><i class="bi bi-file-earmark-excel"></i> Excel del periodo</a>
   </div>
 </div>
 
 <div class="pq-content">
 
+  <div class="sv-presets">
+    <span class="pq-kpi-sub" style="margin:0 4px 0 0;"><i class="bi bi-calendar-range"></i> Periodo: <b style="color:var(--text-main);">{{ rango.etiqueta }}</b></span>
+    {% for p in rango.presets %}
+    <a href="{{ url_for('parq_servicios.servicios', desde=p.desde, hasta=p.hasta, tipo=tipo, estado=estado, q=q) }}"
+       class="sv-chip {{ 'on' if p.activo }}">{{ p.label }}</a>
+    {% endfor %}
+  </div>
   <form method="get" class="pq-filters">
-    <input type="month" name="mes" value="{{ mes_param }}" class="form-control" style="min-width:150px;">
+    <label class="form-label" style="margin:0;">Desde</label>
+    <input type="date" name="desde" value="{{ rango.desde }}" class="form-control" style="min-width:140px;">
+    <label class="form-label" style="margin:0;">Hasta</label>
+    <input type="date" name="hasta" value="{{ rango.hasta }}" class="form-control" style="min-width:140px;">
     <select name="tipo" class="form-control form-select">
       <option value="">Lavadas y mecánica</option>
       <option value="lavada" {% if tipo == 'lavada' %}selected{% endif %}>Solo lavadas</option>
@@ -61,6 +76,7 @@
       <div class="pq-kpi-label">Mi parte</div>
       <div class="pq-kpi-value sm" style="color:#15803d;">{{ cop(res.propio) }}</div>
       <div class="pq-kpi-sub">Mano de obra propia + materiales</div>
+      {% if res.costo_materiales %}<div class="pq-kpi-sub">Ganancia (menos costo de insumos): <b>{{ cop(res.ganancia) }}</b></div>{% endif %}
     </div>
     <div class="pq-kpi">
       <div class="pq-kpi-label">Parte {{ cfg.nombre_socio }}</div>
@@ -70,7 +86,12 @@
     <div class="pq-kpi">
       <div class="pq-kpi-label">Materiales</div>
       <div class="pq-kpi-value sm">{{ cop(res.materiales) }}</div>
-      <div class="pq-kpi-sub">100% propios, sin reparto</div>
+      <div class="pq-kpi-sub">100% propios, sin reparto{% if res.costo_materiales %} · costo {{ cop(res.costo_materiales) }}{% endif %}</div>
+    </div>
+    <div class="pq-kpi">
+      <div class="pq-kpi-label">Sin facturar</div>
+      <div class="pq-kpi-value sm" style="{% if res.sin_facturar %}color:#b45309;{% endif %}">{{ cop(res.sin_facturar) }}</div>
+      <div class="pq-kpi-sub">{{ res.sin_facturar_n }} servicio(s)</div>
     </div>
     <div class="pq-kpi">
       <div class="pq-kpi-label">Cobrado / pendiente</div>
@@ -81,7 +102,7 @@
   {% if res.total %}
   <div class="pq-card" style="margin-bottom:16px;">
     <div class="pq-card-body" style="padding:12px 18px;">
-      <div style="font-size:.78rem;font-weight:700;color:var(--text-sub);">Distribución del total del mes</div>
+      <div style="font-size:.78rem;font-weight:700;color:var(--text-sub);">Distribución del total del periodo</div>
       <div class="sv-split">
         <span style="width:{{ (res.propio - res.materiales) / res.total * 100 }}%;background:#16a34a;" title="Mi mano de obra"></span>
         <span style="width:{{ res.materiales / res.total * 100 }}%;background:#0891b2;" title="Materiales"></span>

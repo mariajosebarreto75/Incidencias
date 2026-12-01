@@ -5,7 +5,11 @@
 <style>
 .sf-grid{display:grid;grid-template-columns:1fr 340px;gap:20px;align-items:start;}
 .sf-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;}
-.sf-mat{display:grid;grid-template-columns:1fr 80px 130px 110px 34px;gap:6px;align-items:center;margin-bottom:6px;}
+.sf-mat{display:grid;grid-template-columns:200px 1fr 70px 120px 100px 34px;gap:6px;align-items:center;}
+.sf-mat-wrap{margin-bottom:8px;padding-bottom:8px;border-bottom:1px dashed var(--border);}
+.sf-mat-info{font-size:.7rem;color:var(--text-sub);margin-top:4px;min-height:1em;}
+.sf-mat-info .warn{color:#b91c1c;font-weight:700;}
+.sf-mat-info .ok{color:#15803d;font-weight:700;}
 .sf-mat-head{font-size:.68rem;font-weight:700;color:var(--text-muted);text-transform:uppercase;}
 .sf-tot{display:flex;justify-content:space-between;padding:7px 0;border-bottom:1px dashed var(--border);font-size:.84rem;}
 .sf-tot b{font-variant-numeric:tabular-nums;}
@@ -16,12 +20,18 @@
 .sf-tipo{display:flex;gap:8px;margin-bottom:14px;}
 .sf-tipo a{flex:1;text-align:center;padding:9px;border:1.5px solid var(--border);border-radius:10px;font-weight:700;font-size:.85rem;color:var(--text-sub);}
 .sf-tipo a.on{border-color:var(--cyan);background:var(--cyan-light);color:var(--cyan);}
-@media(max-width:900px){.sf-grid{grid-template-columns:1fr;}.sf-mat{grid-template-columns:1fr 60px 100px 34px;}.sf-mat .sf-mat-total{display:none;}}
+@media(max-width:900px){.sf-grid{grid-template-columns:1fr;}.sf-mat{grid-template-columns:1fr 1fr 60px 100px 34px;}.sf-mat .sf-mat-total{display:none;}.sf-mat select{grid-column:1/-1;}}
 </style>
 {% endblock %}
 
 {% block content %}
 {% set es_mec = s.tipo == 'mecanica' %}
+{% macro opciones_insumo(sel) -%}
+<option value="">Otro (manual)</option>
+{%- set desc = insumos|selectattr('descontable')|list %}{% set libres = insumos|rejectattr('descontable')|list %}
+{%- if desc %}<optgroup label="Se descuenta del stock">{% for i in desc %}<option value="{{ i.id }}" {{ 'selected' if sel == i.id }}>{{ i.nombre }} ({{ '%g' % insumos_js[i.id].stock }} {{ i.unidad }})</option>{% endfor %}</optgroup>{% endif %}
+{%- if libres %}<optgroup label="Consumo libre (no se descuenta)">{% for i in libres %}<option value="{{ i.id }}" {{ 'selected' if sel == i.id }}>{{ i.nombre }}</option>{% endfor %}</optgroup>{% endif %}
+{%- endmacro %}
 <div class="pq-page-header">
   <div class="pq-page-title">
     <i class="bi {{ 'bi-wrench-adjustable' if es_mec else 'bi-droplet-fill' }}"></i>
@@ -103,19 +113,26 @@
             <span class="pq-card-title">Implementos / materiales utilizados</span>
             <span class="badge badge-info" style="margin-left:auto;">100% tuyos</span></div>
           <div class="pq-card-body">
-            <div class="sf-mat sf-mat-head"><span>Descripción</span><span>Cant.</span><span>Valor unitario</span><span class="sf-mat-total">Total</span><span></span></div>
+            <div class="pq-kpi-sub" style="margin-bottom:10px;">Elige el insumo del inventario para que se descuente del stock y se calcule cuánto te deja.
+              Los de <b>consumo libre</b> (ej. grasa de cadena) se cobran pero no se descuentan. "Otro" es un material manual sin inventario.</div>
+            <div class="sf-mat sf-mat-head"><span>Inventario</span><span>Descripción</span><span>Cant.</span><span>Valor unitario</span><span class="sf-mat-total">Total</span><span></span></div>
             <div id="sfMats">
               {% for m in s.materiales %}
-              <div class="sf-mat">
-                <input name="mat_desc" class="form-control" value="{{ m.descripcion }}">
-                <input name="mat_cant" class="form-control" inputmode="decimal" value="{{ m.cantidad|float|round(2) }}">
-                <input name="mat_valor" class="form-control" inputmode="numeric" value="{{ '{:,.0f}'.format(m.valor_unitario|float).replace(',', '.') }}">
-                <b class="sf-mat-total" style="font-size:.82rem;"></b>
-                <button type="button" class="btn btn-sm btn-danger" data-quitar><i class="bi bi-x-lg"></i></button>
+              <div class="sf-mat-wrap">
+                <div class="sf-mat">
+                  <select name="mat_insumo" class="form-control form-select">{{ opciones_insumo(m.insumo_id) }}</select>
+                  <input name="mat_desc" class="form-control" value="{{ m.descripcion }}">
+                  <input name="mat_cant" class="form-control" inputmode="decimal" value="{{ '%g' % (m.cantidad|float) }}">
+                  <input name="mat_valor" class="form-control" inputmode="numeric" value="{{ '{:,.0f}'.format(m.valor_unitario|float).replace(',', '.') }}">
+                  <b class="sf-mat-total" style="font-size:.82rem;"></b>
+                  <button type="button" class="btn btn-sm btn-danger" data-quitar><i class="bi bi-x-lg"></i></button>
+                </div>
+                <div class="sf-mat-info"></div>
               </div>
               {% endfor %}
             </div>
             <button type="button" class="btn btn-secondary btn-sm" id="sfAddMat"><i class="bi bi-plus-lg"></i> Agregar material</button>
+            <a href="{{ url_for('parq_inventario.inventario') }}" target="_blank" class="btn btn-secondary btn-sm"><i class="bi bi-box-seam"></i> Ver inventario</a>
           </div>
         </div>
         {% endif %}
@@ -139,6 +156,10 @@
             <div style="margin-top:12px;padding-top:10px;border-top:2px solid var(--border);">
               <div class="sf-tot"><span style="color:#15803d;">Mi parte</span><b id="tMia" style="color:#15803d;">$0</b></div>
               <div class="sf-tot"><span style="color:#7c3aed;">{{ cfg.nombre_socio }}</span><b id="tSocio" style="color:#7c3aed;">$0</b></div>
+              {% if es_mec %}
+              <div class="sf-tot"><span>Costo de insumos usados</span><b id="tCosto">$0</b></div>
+              <div class="sf-tot big" style="font-size:.95rem;"><span><b>Mi ganancia</b></span><b id="tGan" style="color:#15803d;">$0</b></div>
+              {% endif %}
             </div>
           </div>
         </div>
@@ -176,12 +197,16 @@
 </div>
 
 <template id="sfMatTpl">
-  <div class="sf-mat">
-    <input name="mat_desc" class="form-control" placeholder="Ej. Aceite 20W50 galón">
-    <input name="mat_cant" class="form-control" inputmode="decimal" value="1">
-    <input name="mat_valor" class="form-control" inputmode="numeric" placeholder="0">
-    <b class="sf-mat-total" style="font-size:.82rem;"></b>
-    <button type="button" class="btn btn-sm btn-danger" data-quitar><i class="bi bi-x-lg"></i></button>
+  <div class="sf-mat-wrap">
+    <div class="sf-mat">
+      <select name="mat_insumo" class="form-control form-select">{{ opciones_insumo(None) }}</select>
+      <input name="mat_desc" class="form-control" placeholder="Ej. Aceite 20W50 galón">
+      <input name="mat_cant" class="form-control" inputmode="decimal" value="1">
+      <input name="mat_valor" class="form-control" inputmode="numeric" placeholder="0">
+      <b class="sf-mat-total" style="font-size:.82rem;"></b>
+      <button type="button" class="btn btn-sm btn-danger" data-quitar><i class="bi bi-x-lg"></i></button>
+    </div>
+    <div class="sf-mat-info"></div>
   </div>
 </template>
 {% endblock %}
@@ -189,6 +214,7 @@
 {% block extra_scripts %}
 <script>
 const PCT = {{ (s.pct_propio or cfg.pct_propio)|float }};
+const INSUMOS = {{ insumos_js|tojson }};
 const URL_CLIENTE = "{{ url_for('parq_servicios.api_cliente_por_placa') }}";
 const $ = id => document.getElementById(id);
 
@@ -203,15 +229,43 @@ function num(v) {
 }
 const cop = v => "$" + Math.round(v).toLocaleString("es-CO");
 
+const fmtN = v => (+v).toLocaleString("es-CO", {maximumFractionDigits: 2});
+
 function recalcular() {
   const mo = num($("sfMO").value);
-  let mat = 0;
-  document.querySelectorAll("#sfMats .sf-mat").forEach(r => {
-    const [d, c, v] = r.querySelectorAll("input");
-    const t = (num(c.value) || 0) * num(v.value);
+  let mat = 0, costo = 0;
+  const filas = [...document.querySelectorAll("#sfMats .sf-mat-wrap")];
+  // Cantidad pedida por insumo (puede repetirse en varios renglones)
+  const pedido = {};
+  filas.forEach(w => {
+    const id = w.querySelector("select").value;
+    if (id) pedido[id] = (pedido[id] || 0) + (num(w.querySelector("[name=mat_cant]").value) || 0);
+  });
+  filas.forEach(w => {
+    const sel = w.querySelector("select");
+    const c = w.querySelector("[name=mat_cant]"), v = w.querySelector("[name=mat_valor]");
+    const cant = num(c.value) || 0, pu = num(v.value);
+    const t = cant * pu;
     mat += t;
-    const b = r.querySelector(".sf-mat-total");
+    const b = w.querySelector(".sf-mat-total");
     if (b) b.textContent = t ? cop(t) : "";
+    const info = w.querySelector(".sf-mat-info");
+    const ins = INSUMOS[sel.value];
+    if (!ins) { info.innerHTML = ""; return; }
+    if (!ins.descontable) {
+      info.innerHTML = '<i class="bi bi-infinity"></i> Consumo libre: no se descuenta del inventario (su compra cuenta como gasto).';
+      return;
+    }
+    const ct = cant * ins.costo;
+    costo += ct;
+    const gan = t - ct;
+    const pct = t ? Math.round(gan / t * 100) : 0;
+    const falta = pedido[sel.value] > ins.stock;
+    info.innerHTML =
+      `Hay <b class="${falta ? "warn" : ""}">${fmtN(ins.stock)} ${ins.unidad}</b>` +
+      (falta ? ' <span class="warn">— no alcanza, quedará en negativo</span>' : "") +
+      ` · costo ${cop(ins.costo)} c/u · ` +
+      (t ? `te deja <span class="${gan >= 0 ? "ok" : "warn"}">${cop(gan)} (${pct}%)</span>` : "sin valor de venta");
   });
   const rep = $("sfRep").checked;
   const socio = rep ? mo * (100 - PCT) / 100 : 0;
@@ -220,6 +274,7 @@ function recalcular() {
   $("tTot").textContent = cop(mo + mat);
   $("tMia").textContent = cop(mo - socio + mat);
   $("tSocio").textContent = cop(socio);
+  if ($("tCosto")) { $("tCosto").textContent = cop(costo); $("tGan").textContent = cop(mo - socio + mat - costo); }
   $("sfRepLabel").classList.toggle("on", rep);
 }
 
@@ -230,12 +285,28 @@ $("sfPagado").addEventListener("change", e => { $("sfPago").style.display = e.ta
 if ($("sfAddMat")) {
   $("sfAddMat").addEventListener("click", () => {
     $("sfMats").appendChild($("sfMatTpl").content.cloneNode(true));
-    const filas = $("sfMats").querySelectorAll(".sf-mat");
-    filas[filas.length - 1].querySelector("input").focus();
+    const filas = $("sfMats").querySelectorAll(".sf-mat-wrap");
+    filas[filas.length - 1].querySelector("select").focus();
   });
   $("sfMats").addEventListener("click", e => {
-    if (e.target.closest("[data-quitar]")) { e.target.closest(".sf-mat").remove(); recalcular(); }
+    if (e.target.closest("[data-quitar]")) { e.target.closest(".sf-mat-wrap").remove(); recalcular(); }
   });
+  // Al elegir un insumo se llenan descripción y precio de venta (si no se habían cambiado a mano)
+  $("sfMats").addEventListener("change", e => {
+    if (e.target.tagName !== "SELECT") return;
+    const w = e.target.closest(".sf-mat-wrap");
+    const d = w.querySelector("[name=mat_desc]"), v = w.querySelector("[name=mat_valor]");
+    const prev = INSUMOS[e.target.dataset.prev || ""];
+    const ins = INSUMOS[e.target.value];
+    if (ins) {
+      if (!d.value || (prev && d.value === prev.nombre)) d.value = ins.nombre;
+      if (!num(v.value) || (prev && num(v.value) === prev.precio))
+        v.value = ins.precio ? Math.round(ins.precio).toLocaleString("es-CO") : v.value;
+    }
+    e.target.dataset.prev = e.target.value;
+    recalcular();
+  });
+  document.querySelectorAll("#sfMats select").forEach(s => s.dataset.prev = s.value);
   if (!$("sfMats").children.length) $("sfAddMat").click();
 }
 

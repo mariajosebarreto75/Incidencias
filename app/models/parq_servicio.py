@@ -72,6 +72,21 @@ class ParqServicio(db.Model):
     def tipo_label(self):
         return "Lavada" if self.tipo == "lavada" else "Mecánica"
 
+    @property
+    def costo_materiales(self):
+        """Costo conocido de los materiales (los de inventario descontable)."""
+        return round(sum(m.costo_total for m in self.materiales if m.costo_total is not None), 2)
+
+    @property
+    def venta_materiales_con_costo(self):
+        return round(sum(m.total for m in self.materiales if m.costo_total is not None), 2)
+
+    @property
+    def ganancia_propia(self):
+        """Mi parte de la mano de obra + lo que dejan los materiales (venta − costo conocido).
+        Los materiales sin costo registrado cuentan completos (no se sabe cuánto costaron)."""
+        return round(self.ingreso_propio - self.costo_materiales, 2)
+
     def __repr__(self):
         return f"<ParqServicio {self.tipo} {self.placa} {self.fecha}>"
 
@@ -85,11 +100,109 @@ class ParqServicioMaterial(db.Model):
     cantidad       = db.Column(db.Numeric(10, 2), nullable=False, default=1)
     valor_unitario = db.Column(db.Numeric(12, 2), nullable=False, default=0)
 
+    # Si salió del inventario: insumo usado y su costo al momento de usarlo (para la ganancia)
+    insumo_id      = db.Column(db.Integer, db.ForeignKey("parq_insumos.id"), nullable=True, index=True)
+    costo_unitario = db.Column(db.Numeric(12, 2), nullable=True)
+
     servicio = db.relationship("ParqServicio", back_populates="materiales")
+    insumo   = db.relationship("ParqInsumo")
 
     @property
     def total(self):
         return round(_f(self.cantidad) * _f(self.valor_unitario), 2)
+
+    @property
+    def costo_total(self):
+        """Costo de lo usado; None si no se conoce (material manual o insumo de consumo libre)."""
+        if self.costo_unitario is None:
+            return None
+        return round(_f(self.cantidad) * _f(self.costo_unitario), 2)
+
+
+class ParqInsumo(db.Model):
+    """
+    Insumo / repuesto del inventario.
+
+    - descontable=True: cada vez que se usa en una mecánica se descuenta del stock y su costo
+      (promedio ponderado de las compras) se resta de la venta para saber cuánto deja.
+    - descontable=False (consumo libre, ej. grasa y lubricante de cadena): no se sabe cuánto
+      se gasta por moto, así que no se descuenta; su compra se toma como gasto del periodo.
+    """
+    __tablename__ = "parq_insumos"
+
+    id             = db.Column(db.Integer, primary_key=True)
+    nombre         = db.Column(db.String(150), nullable=False, unique=True)
+    area           = db.Column(db.String(15), nullable=False, default="mecanica")  # mecanica | lavada | general
+    categoria      = db.Column(db.String(60))
+    unidad         = db.Column(db.String(20), nullable=False, default="und")
+    descontable    = db.Column(db.Boolean, nullable=False, default=True)
+    stock          = db.Column(db.Numeric(12, 2), nullable=False, default=0)
+    stock_minimo   = db.Column(db.Numeric(12, 2), nullable=False, default=0)
+    costo_promedio = db.Column(db.Numeric(12, 2), nullable=False, default=0)   # por unidad
+    precio_venta   = db.Column(db.Numeric(12, 2), nullable=False, default=0)   # por unidad
+    activo         = db.Column(db.Boolean, nullable=False, default=True)
+    notas          = db.Column(db.Text)
+    creado_por     = db.Column(db.String(100))
+    creado_en      = db.Column(db.DateTime, default=datetime.now, nullable=False)
+    actualizado_en = db.Column(db.DateTime, default=datetime.now, onupdate=datetime.now)
+
+    movimientos = db.relationship("ParqInsumoMov", back_populates="insumo",
+                                  order_by="ParqInsumoMov.id.desc()", lazy="dynamic")
+
+    @property
+    def ganancia_unitaria(self):
+        return _f(self.precio_venta) - _f(self.costo_promedio)
+
+    @property
+    def margen(self):
+        """% de la venta que queda como ganancia. No aplica a consumo libre: se compra por
+        tarro y se cobra por uso, así que costo y precio no son de la misma unidad."""
+        pv = _f(self.precio_venta)
+        return round(self.ganancia_unitaria / pv * 100, 1) if pv and self.descontable else None
+
+    @property
+    def markup(self):
+        """% de ganancia sobre lo que costó."""
+        c = _f(self.costo_promedio)
+        return round(self.ganancia_unitaria / c * 100, 1) if c and self.descontable else None
+
+    @property
+    def valor_stock(self):
+        return round(max(_f(self.stock), 0) * _f(self.costo_promedio), 2) if self.descontable else 0.0
+
+    @property
+    def bajo_minimo(self):
+        return self.descontable and _f(self.stock) <= _f(self.stock_minimo)
+
+    @property
+    def area_label(self):
+        return {"mecanica": "Mecánica", "lavada": "Lavadas", "general": "General"}.get(self.area, self.area)
+
+
+class ParqInsumoMov(db.Model):
+    """Kardex: compras (+), consumos en servicios (−) y ajustes por conteo físico (±)."""
+    __tablename__ = "parq_insumo_movs"
+
+    id             = db.Column(db.Integer, primary_key=True)
+    insumo_id      = db.Column(db.Integer, db.ForeignKey("parq_insumos.id"), nullable=False, index=True)
+    fecha          = db.Column(db.Date, nullable=False, index=True)
+    tipo           = db.Column(db.String(15), nullable=False)          # compra | consumo | ajuste
+    cantidad       = db.Column(db.Numeric(12, 2), nullable=False)      # con signo
+    costo_unitario = db.Column(db.Numeric(12, 2), nullable=False, default=0)
+    valor_total    = db.Column(db.Numeric(12, 2), nullable=False, default=0)
+    stock_despues  = db.Column(db.Numeric(12, 2))
+    proveedor      = db.Column(db.String(150))
+    servicio_id    = db.Column(db.Integer, db.ForeignKey("parq_servicios.id"), nullable=True, index=True)
+    observaciones  = db.Column(db.String(300))
+    usuario        = db.Column(db.String(100))
+    creado_en      = db.Column(db.DateTime, default=datetime.now, nullable=False)
+
+    insumo   = db.relationship("ParqInsumo", back_populates="movimientos")
+    servicio = db.relationship("ParqServicio")
+
+    @property
+    def tipo_label(self):
+        return {"compra": "Compra", "consumo": "Uso en servicio", "ajuste": "Ajuste"}.get(self.tipo, self.tipo)
 
 
 class ParqFactura(db.Model):

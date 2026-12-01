@@ -1,0 +1,154 @@
+{% extends "parqueadero/base.html" %}
+{% block title %}Registrar compra{% endblock %}
+
+{% block extra_head %}
+<style>
+.cf-row{display:grid;grid-template-columns:1.6fr 90px 140px 140px 34px;gap:6px;align-items:center;}
+.cf-wrap{padding:10px 0;border-bottom:1px dashed var(--border);}
+.cf-head{font-size:.68rem;font-weight:700;color:var(--text-muted);text-transform:uppercase;}
+.cf-info{font-size:.72rem;color:var(--text-sub);margin-top:5px;min-height:1em;}
+.cf-total{font-size:1.5rem;font-weight:800;color:var(--teal-dark);font-variant-numeric:tabular-nums;}
+@media(max-width:800px){.cf-row{grid-template-columns:1fr 1fr;}.cf-row select{grid-column:1/-1;}}
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="pq-page-header">
+  <div class="pq-page-title"><i class="bi bi-cart-plus"></i> Registrar compra de insumos</div>
+  <div class="pq-page-sub">Suma al stock y actualiza el costo promedio. Puedes poner varios insumos de la misma factura del proveedor.</div>
+</div>
+
+<div class="pq-content" style="max-width:1000px;">
+  {% if not insumos %}
+  <div class="pq-card"><div class="pq-card-body">
+    Primero crea los insumos. <a href="{{ url_for('parq_inventario.nuevo_insumo') }}" class="btn btn-primary btn-sm"><i class="bi bi-plus-lg"></i> Nuevo insumo</a>
+  </div></div>
+  {% else %}
+  <form method="post" autocomplete="off">
+    <div class="pq-card" style="margin-bottom:16px;">
+      <div class="pq-card-body">
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;">
+          <div class="form-group"><label class="form-label">Fecha de compra *</label>
+            <input type="date" name="fecha" class="form-control" required value="{{ request.form.fecha or hoy.isoformat() }}"></div>
+          <div class="form-group"><label class="form-label">Proveedor / almacén</label>
+            <input name="proveedor" class="form-control" value="{{ request.form.proveedor or '' }}" placeholder="Ej. Repuestos La 15"></div>
+          <div class="form-group"><label class="form-label">N.º factura / nota</label>
+            <input name="observaciones" class="form-control" value="{{ request.form.observaciones or '' }}"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="pq-card" style="margin-bottom:16px;">
+      <div class="pq-card-header"><i class="bi bi-list-ul" style="color:var(--cyan);"></i><span class="pq-card-title">Lo que compraste</span>
+        <a href="{{ url_for('parq_inventario.nuevo_insumo') }}" target="_blank" class="btn btn-sm btn-secondary" style="margin-left:auto;"><i class="bi bi-plus-lg"></i> Crear insumo nuevo</a></div>
+      <div class="pq-card-body">
+        <div class="cf-row cf-head"><span>Insumo</span><span>Cantidad</span><span>Valor total pagado</span><span>Nuevo precio venta</span><span></span></div>
+        <div id="cfRows"></div>
+        <button type="button" class="btn btn-secondary btn-sm" id="cfAdd" style="margin-top:10px;"><i class="bi bi-plus-lg"></i> Agregar insumo</button>
+      </div>
+    </div>
+
+    <div class="pq-card">
+      <div class="pq-card-body" style="display:flex;align-items:center;gap:20px;flex-wrap:wrap;">
+        <div><div class="pq-kpi-label">Total de la compra</div><div class="cf-total" id="cfTotal">$0</div></div>
+        <button class="btn btn-primary" style="margin-left:auto;padding:11px 24px;"><i class="bi bi-check-circle"></i> Guardar compra</button>
+        <a href="{{ url_for('parq_inventario.inventario') }}" class="btn btn-secondary">Cancelar</a>
+      </div>
+    </div>
+  </form>
+  {% endif %}
+</div>
+
+<template id="cfTpl">
+  <div class="cf-wrap">
+    <div class="cf-row">
+      <select name="c_insumo" class="form-control form-select">
+        <option value="">— Elige el insumo —</option>
+        {% for i in insumos %}<option value="{{ i.id }}">{{ i.nombre }}{{ '' if i.descontable else ' (consumo libre)' }}</option>{% endfor %}
+      </select>
+      <input name="c_cant" class="form-control" inputmode="decimal" placeholder="Cant.">
+      <input name="c_total" class="form-control" inputmode="numeric" placeholder="Ej. 128.000">
+      <input name="c_precio" class="form-control" inputmode="numeric" placeholder="Igual">
+      <button type="button" class="btn btn-sm btn-danger" data-quitar><i class="bi bi-x-lg"></i></button>
+    </div>
+    <div class="cf-info"></div>
+  </div>
+</template>
+{% endblock %}
+
+{% block extra_scripts %}
+{% if insumos %}
+<script>
+const INS = {
+  {% for i in insumos %}"{{ i.id }}": {unidad: {{ i.unidad|tojson }}, stock: {{ i.stock|float }}, costo: {{ i.costo_promedio|float }},
+    precio: {{ i.precio_venta|float }}, descontable: {{ 'true' if i.descontable else 'false' }}}{{ ',' if not loop.last }}
+  {% endfor %}
+};
+const PRE = {{ preseleccion|tojson }};
+const $ = id => document.getElementById(id);
+function num(v) {
+  let s = String(v || "").replace(/[^\d,.]/g, "");
+  if (!s) return 0;
+  if (/^\d{1,3}([.,]\d{3})+$/.test(s)) return +s.replace(/[.,]/g, "");
+  const m = s.match(/^(\d{1,3}(?:\.\d{3})+|\d+),(\d{1,2})$/);
+  if (m) return +(m[1].replace(/\./g, "") + "." + m[2]);
+  return +s || 0;
+}
+const cop = v => (v < 0 ? "-$" : "$") + Math.abs(Math.round(v)).toLocaleString("es-CO");
+const fmtN = v => (+v).toLocaleString("es-CO", {maximumFractionDigits: 2});
+
+function calcular() {
+  let total = 0;
+  document.querySelectorAll("#cfRows .cf-wrap").forEach(w => {
+    const sel = w.querySelector("select");
+    const cant = num(w.querySelector("[name=c_cant]").value);
+    const tot = num(w.querySelector("[name=c_total]").value);
+    const pv = num(w.querySelector("[name=c_precio]").value);
+    total += tot;
+    const info = w.querySelector(".cf-info");
+    const i = INS[sel.value];
+    if (!i) { info.innerHTML = ""; return; }
+    const unit = cant ? tot / cant : 0;
+    const precio = pv || i.precio;
+    let html = i.descontable
+      ? `Hay ${fmtN(i.stock)} ${i.unidad} a ${cop(i.costo)} c/u`
+      : `<i class="bi bi-infinity"></i> Consumo libre: se suma como gasto, no como stock`;
+    if (cant && tot) {
+      html += ` · esta compra sale a <b>${cop(unit)}</b> por ${i.unidad}`;
+      if (i.descontable) {
+        const s0 = Math.max(i.stock, 0);
+        const nuevo = s0 > 0 ? (s0 * i.costo + cant * unit) / (s0 + cant) : unit;
+        html += ` · nuevo costo promedio <b>${cop(nuevo)}</b>`;
+        if (precio) {
+          const g = precio - nuevo;
+          html += ` · vendiendo a ${cop(precio)} deja <b style="color:${g >= 0 ? "#15803d" : "#b91c1c"}">${cop(g)} (${Math.round(g / precio * 100)}%)</b>`;
+        }
+      }
+    }
+    info.innerHTML = html;
+  });
+  $("cfTotal").textContent = cop(total);
+}
+function agregar(id) {
+  $("cfRows").appendChild($("cfTpl").content.cloneNode(true));
+  const w = [...$("cfRows").querySelectorAll(".cf-wrap")].pop();
+  const sel = w.querySelector("select");
+  if (id) { sel.value = String(id); }
+  ponerPrecio(w);
+  (id ? w.querySelector("[name=c_cant]") : sel).focus();
+  calcular();
+}
+function ponerPrecio(w) {
+  const i = INS[w.querySelector("select").value];
+  w.querySelector("[name=c_precio]").placeholder = i && i.precio ? cop(i.precio) + " (igual)" : "Opcional";
+}
+$("cfAdd").addEventListener("click", () => agregar());
+$("cfRows").addEventListener("click", e => {
+  if (e.target.closest("[data-quitar]")) { e.target.closest(".cf-wrap").remove(); calcular(); }
+});
+$("cfRows").addEventListener("change", e => { if (e.target.tagName === "SELECT") ponerPrecio(e.target.closest(".cf-wrap")); calcular(); });
+document.addEventListener("input", calcular);
+agregar(PRE);
+</script>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,121 @@
+{% extends "parqueadero/base.html" %}
+{% block title %}{{ ins.nombre }}{% endblock %}
+
+{% block extra_head %}
+<style>
+.pq-kpi-value.sm{font-size:1.15rem;}
+.iv-num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums;}
+.iv-grid{display:grid;grid-template-columns:1fr 320px;gap:20px;align-items:start;}
+@media(max-width:900px){.iv-grid{grid-template-columns:1fr;}}
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="pq-page-header">
+  <div class="pq-page-title"><i class="bi bi-box-seam"></i> {{ ins.nombre }}
+    {% if not ins.activo %}<span class="badge badge-danger" style="vertical-align:middle;">Inactivo</span>{% endif %}</div>
+  <div class="pq-page-sub">{{ ins.area_label }}{% if ins.categoria %} · {{ ins.categoria }}{% endif %} · por {{ ins.unidad }} ·
+    {{ 'Se descuenta del inventario' if ins.descontable else 'Consumo libre (no se descuenta)' }}</div>
+  <div class="pq-page-actions">
+    <a href="{{ url_for('parq_inventario.nueva_compra', insumo=ins.id) }}" class="btn btn-primary"><i class="bi bi-cart-plus"></i> Registrar compra</a>
+    <a href="{{ url_for('parq_inventario.editar_insumo', iid=ins.id) }}" class="btn btn-secondary" style="color:#fff;border-color:rgba(255,255,255,.3);background:rgba(255,255,255,.1);"><i class="bi bi-pencil"></i> Editar</a>
+    <a href="{{ url_for('parq_inventario.inventario') }}" class="btn btn-secondary" style="color:#fff;border-color:rgba(255,255,255,.3);background:rgba(255,255,255,.1);"><i class="bi bi-arrow-left"></i> Inventario</a>
+  </div>
+</div>
+
+<div class="pq-content">
+  <div class="pq-kpi-row">
+    {% if ins.descontable %}
+    <div class="pq-kpi">
+      <div class="pq-kpi-label">Stock</div>
+      <div class="pq-kpi-value sm" style="{% if ins.stock|float < 0 %}color:#b91c1c;{% elif ins.bajo_minimo %}color:#b45309;{% endif %}">{{ '%g' % (ins.stock|float) }} {{ ins.unidad }}</div>
+      <div class="pq-kpi-sub">Mínimo {{ '%g' % (ins.stock_minimo|float) }} · valor {{ cop(ins.valor_stock) }}</div>
+    </div>
+    {% endif %}
+    <div class="pq-kpi">
+      <div class="pq-kpi-label">Costo promedio</div>
+      <div class="pq-kpi-value sm">{{ cop(ins.costo_promedio) }}</div>
+      <div class="pq-kpi-sub">por {{ ins.unidad }}</div>
+    </div>
+    <div class="pq-kpi">
+      <div class="pq-kpi-label">Precio de venta</div>
+      <div class="pq-kpi-value sm">{{ cop(ins.precio_venta) }}</div>
+      <div class="pq-kpi-sub">{% if not ins.descontable %}Lo que cobras por uso{% elif ins.margen is not none %}Deja {{ cop(ins.ganancia_unitaria) }} · {{ ins.margen }}%{% if ins.markup is not none %} ({{ ins.markup }}% s/costo){% endif %}{% else %}Sin precio{% endif %}</div>
+    </div>
+    <div class="pq-kpi">
+      <div class="pq-kpi-label">Comprado</div>
+      <div class="pq-kpi-value sm">{{ cop(gastado) }}</div>
+      <div class="pq-kpi-sub">{{ '%g' % comprado }} {{ ins.unidad }} en total</div>
+    </div>
+    <div class="pq-kpi">
+      <div class="pq-kpi-label">Vendido en servicios</div>
+      <div class="pq-kpi-value sm">{{ cop(vendido) }}</div>
+      <div class="pq-kpi-sub">{{ usos }} uso(s){% if ins.descontable %} · {{ '%g' % usado }} {{ ins.unidad }} · dejó {{ cop(vendido - costo_vendido) }}{% endif %}</div>
+    </div>
+  </div>
+
+  <div class="iv-grid">
+    <div class="pq-card">
+      <div class="pq-card-header"><i class="bi bi-clock-history" style="color:var(--cyan);"></i><span class="pq-card-title">Movimientos (kardex)</span></div>
+      <div class="pq-table-wrap">
+        <table class="pq-table">
+          <thead><tr><th>Fecha</th><th>Movimiento</th><th class="iv-num">Cantidad</th><th class="iv-num">Costo c/u</th>
+            <th class="iv-num">Valor</th>{% if ins.descontable %}<th class="iv-num">Saldo</th>{% endif %}<th>Detalle</th><th></th></tr></thead>
+          <tbody>
+          {% for m in movs %}
+          <tr>
+            <td style="white-space:nowrap;">{{ m.fecha.strftime('%d/%m/%Y') }}</td>
+            <td>{% if m.tipo == 'compra' %}<span class="badge badge-success">Compra</span>{% elif m.tipo == 'consumo' %}<span class="badge badge-info">Uso</span>{% else %}<span class="badge badge-warning">Ajuste</span>{% endif %}</td>
+            <td class="iv-num" style="font-weight:700;">{{ '%+g' % (m.cantidad|float) }}</td>
+            <td class="iv-num">{{ cop(m.costo_unitario) }}</td>
+            <td class="iv-num">{{ cop(m.valor_total) }}</td>
+            {% if ins.descontable %}<td class="iv-num">{{ '%g' % (m.stock_despues|float) if m.stock_despues is not none else '' }}</td>{% endif %}
+            <td class="pq-kpi-sub">
+              {% if m.servicio %}<a href="{{ url_for('parq_servicios.editar_servicio', sid=m.servicio_id) }}" style="color:var(--cyan);font-weight:600;">{{ m.servicio.tipo_label }} {{ m.servicio.placa }}</a>
+              {% else %}{{ m.proveedor or '' }}{% if m.proveedor and m.observaciones %} · {% endif %}{{ m.observaciones or '' }}{% endif %}
+              <div>{{ m.usuario or '' }}</div>
+            </td>
+            <td>
+              {% if m.tipo != 'consumo' and current_user.tiene_permiso('parqueadero.eliminar') %}
+              <form method="post" action="{{ url_for('parq_inventario.eliminar_movimiento', mid=m.id) }}"
+                    onsubmit="return confirm('¿Eliminar este movimiento? Se recalculan stock y costo.')">
+                <button class="btn btn-sm btn-danger" title="Eliminar"><i class="bi bi-trash3"></i></button>
+              </form>
+              {% endif %}
+            </td>
+          </tr>
+          {% else %}
+          <tr><td colspan="8" style="text-align:center;color:var(--text-muted);padding:24px;">Sin movimientos.</td></tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div>
+      {% if ins.descontable %}
+      <div class="pq-card" style="margin-bottom:16px;">
+        <div class="pq-card-header"><i class="bi bi-clipboard-check" style="color:#b45309;"></i><span class="pq-card-title">Ajustar por conteo</span></div>
+        <div class="pq-card-body">
+          <form method="post" action="{{ url_for('parq_inventario.ajustar_insumo', iid=ins.id) }}">
+            <div class="form-group"><label class="form-label">¿Cuánto hay realmente? ({{ ins.unidad }})</label>
+              <input name="stock_real" class="form-control" inputmode="decimal" required placeholder="Sistema: {{ '%g' % (ins.stock|float) }}"></div>
+            <div class="form-group"><label class="form-label">Fecha</label>
+              <input type="date" name="fecha" class="form-control" value="{{ hoy.isoformat() }}"></div>
+            <div class="form-group"><label class="form-label">Motivo</label>
+              <input name="motivo" class="form-control" placeholder="Conteo físico, daño, préstamo…"></div>
+            <button class="btn btn-primary" style="width:100%;justify-content:center;"><i class="bi bi-check2"></i> Registrar ajuste</button>
+          </form>
+        </div>
+      </div>
+      {% else %}
+      <div class="pq-card" style="margin-bottom:16px;"><div class="pq-card-body pq-kpi-sub" style="font-size:.8rem;">
+        <i class="bi bi-infinity" style="color:#7c3aed;"></i> Este insumo es de <b>consumo libre</b>: puedes cobrarlo en las mecánicas pero no baja del stock.
+        Lo que compras se cuenta como gasto del mes en el Panorama.
+      </div></div>
+      {% endif %}
+      {% if ins.notas %}<div class="pq-card"><div class="pq-card-body" style="font-size:.82rem;white-space:pre-line;">{{ ins.notas }}</div></div>{% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

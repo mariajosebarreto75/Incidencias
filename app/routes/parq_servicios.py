@@ -4,7 +4,8 @@ Parqueadero — registro de lavadas y mecánica, reparto 60/40 con el socio y fa
 import io
 import json
 import re
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
+from itertools import zip_longest
 
 import pandas as pd
 from flask import (Blueprint, render_template, request, redirect, url_for,
@@ -14,8 +15,9 @@ from flask_login import login_required, current_user
 from app.extensions import db
 from app.models.parq_cliente import ParqCliente
 from app.models.parq_servicio import (ParqServicio, ParqServicioMaterial, ParqFactura,
-                                      ParqFacturaItem, ParqFacturaConfig)
+                                      ParqFacturaItem, ParqFacturaConfig, ParqInsumo, ParqInsumoMov)
 from app.routes.parqueadero import _cop
+from app.services.parq_inventario_service import revertir_consumos, registrar_consumos
 
 parq_serv_bp = Blueprint("parq_servicios", __name__, url_prefix="/parqueadero")
 
@@ -73,24 +75,154 @@ def _rango_mes(anio, mes):
     return ini, fin
 
 
+MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto",
+         "septiembre", "octubre", "noviembre", "diciembre"]
+
+
+def _fecha(txt):
+    try:
+        return date.fromisoformat((txt or "").strip()[:10])
+    except ValueError:
+        return None
+
+
+def _fin_mes(d):
+    return _rango_mes(d.year, d.month)[1] - timedelta(days=1)
+
+
+def _primer_servicio():
+    return db.session.query(db.func.min(ParqServicio.fecha))\
+        .filter(ParqServicio.eliminado == False).scalar()  # noqa: E712
+
+
+def _rango_param():
+    """
+    Periodo a consultar: ?desde=AAAA-MM-DD&hasta=AAAA-MM-DD (cualquier rango, varios meses),
+    o ?mes=AAAA-MM (compatibilidad). Sin nada → mes actual.
+    """
+    hoy = date.today()
+    ini, fin = _fecha(request.args.get("desde")), _fecha(request.args.get("hasta"))
+    if not ini and not fin and request.args.get("mes"):
+        anio, mes = _mes_param()
+        ini = date(anio, mes, 1)
+        fin = _fin_mes(ini)
+    if not ini and not fin:
+        ini, fin = hoy.replace(day=1), _fin_mes(hoy)
+    primero = _primer_servicio()
+    if not ini:
+        ini = min(primero or fin, fin)
+    if not fin:
+        fin = max(hoy, ini)
+    if ini > fin:
+        ini, fin = fin, ini
+
+    if ini.day == 1 and fin == _fin_mes(ini):
+        etiqueta = f"{MESES[ini.month - 1]} {ini.year}"
+    elif ini.day == 1 and fin == _fin_mes(fin):
+        etiqueta = f"{MESES[ini.month - 1]} {ini.year} a {MESES[fin.month - 1]} {fin.year}"
+    else:
+        etiqueta = f"{ini.strftime('%d/%m/%Y')} a {fin.strftime('%d/%m/%Y')}"
+
+    ant = (hoy.replace(day=1) - timedelta(days=1)).replace(day=1)
+    tres = hoy.replace(day=1)
+    for _ in range(2):
+        tres = (tres - timedelta(days=1)).replace(day=1)
+    presets = []
+    for label, a, b in (("Este mes", hoy.replace(day=1), _fin_mes(hoy)),
+                        ("Mes anterior", ant, _fin_mes(ant)),
+                        ("Últimos 3 meses", tres, _fin_mes(hoy)),
+                        ("Este año", date(hoy.year, 1, 1), date(hoy.year, 12, 31)),
+                        ("Todo", (primero or hoy).replace(day=1), _fin_mes(hoy))):
+        presets.append({"label": label, "desde": a.isoformat(), "hasta": b.isoformat(),
+                        "activo": a == ini and b == fin})
+    return {"ini": ini, "fin": fin, "desde": ini.isoformat(), "hasta": fin.isoformat(),
+            "etiqueta": etiqueta, "presets": presets}
+
+
 def resumen_servicios(lista):
     """Totales de una lista de servicios para los KPIs y el Excel."""
     r = {"cantidad": len(lista), "mano_obra": 0.0, "materiales": 0.0, "total": 0.0,
-         "propio": 0.0, "socio": 0.0, "cobrado": 0.0, "pendiente": 0.0,
-         "socio_cobrado": 0.0, "lavadas": 0, "mecanica": 0}
+         "propio": 0.0, "socio": 0.0, "cobrado": 0.0, "pendiente": 0.0, "pendiente_n": 0,
+         "socio_cobrado": 0.0, "lavadas": 0, "mecanica": 0, "costo_materiales": 0.0,
+         "ganancia": 0.0, "propio_mano_obra": 0.0, "sin_facturar": 0.0, "sin_facturar_n": 0,
+         "materiales_sin_costo": 0.0}
     for s in lista:
         r["mano_obra"] += float(s.valor_mano_obra or 0)
         r["materiales"] += float(s.valor_materiales or 0)
         r["total"] += s.total
         r["propio"] += s.ingreso_propio
+        r["propio_mano_obra"] += s.parte_propia_mano_obra
         r["socio"] += s.parte_socio
+        r["costo_materiales"] += s.costo_materiales
+        r["materiales_sin_costo"] += float(s.valor_materiales or 0) - s.venta_materiales_con_costo
+        r["ganancia"] += s.ganancia_propia
         if s.pagado:
             r["cobrado"] += s.total
             r["socio_cobrado"] += s.parte_socio
         else:
             r["pendiente"] += s.total
+            r["pendiente_n"] += 1
+        if not s.factura_id:
+            r["sin_facturar"] += s.total
+            r["sin_facturar_n"] += 1
         r["lavadas" if s.tipo == "lavada" else "mecanica"] += 1
+    r["utilidad_materiales"] = r["materiales"] - r["costo_materiales"]
+    r["consumibles"] = 0.0
+    r["ganancia_neta"] = r["ganancia"]
     return r
+
+
+def _servicios_rango(ini, fin, tipo=""):
+    q = ParqServicio.query.filter(ParqServicio.eliminado == False,  # noqa: E712
+                                  ParqServicio.fecha >= ini, ParqServicio.fecha <= fin)
+    if tipo in TIPOS:
+        q = q.filter(ParqServicio.tipo == tipo)
+    return q
+
+
+def compras_consumibles(ini, fin):
+    """Compras de insumos de consumo libre (no descontables) en el rango, por área y por mes.
+    Son gasto del periodo porque no se descuentan servicio a servicio."""
+    filas = db.session.query(ParqInsumoMov.fecha, ParqInsumoMov.valor_total, ParqInsumo.area)\
+        .join(ParqInsumo, ParqInsumo.id == ParqInsumoMov.insumo_id)\
+        .filter(ParqInsumoMov.tipo == "compra", ParqInsumo.descontable == False,  # noqa: E712
+                ParqInsumoMov.fecha >= ini, ParqInsumoMov.fecha <= fin).all()
+    por_area, por_mes = {"lavada": 0.0, "mecanica": 0.0, "general": 0.0}, {}
+    for fecha, valor, area in filas:
+        area = area if area in por_area else "general"
+        v = float(valor or 0)
+        por_area[area] += v
+        por_mes.setdefault((fecha.year, fecha.month), {"lavada": 0.0, "mecanica": 0.0, "general": 0.0})
+        por_mes[(fecha.year, fecha.month)][area] += v
+    return por_area, por_mes
+
+
+def panorama(ini, fin):
+    """Comparativo lavadas vs mecánica y desglose mensual del rango."""
+    lista = _servicios_rango(ini, fin).order_by(ParqServicio.fecha, ParqServicio.id).all()
+    por_tipo = {t: resumen_servicios([s for s in lista if s.tipo == t]) for t in TIPOS}
+    total = resumen_servicios(lista)
+    cons_area, cons_mes = compras_consumibles(ini, fin)
+    por_tipo["lavada"]["consumibles"] = cons_area["lavada"]
+    por_tipo["mecanica"]["consumibles"] = cons_area["mecanica"]
+    total["consumibles"] = sum(cons_area.values())
+    total["consumibles_general"] = cons_area["general"]
+    for r in list(por_tipo.values()) + [total]:
+        r["ganancia_neta"] = r["ganancia"] - r["consumibles"]
+
+    meses = []
+    cur = ini.replace(day=1)
+    while cur <= fin:
+        a, b = max(cur, ini), min(_fin_mes(cur), fin)
+        del_mes = [s for s in lista if a <= s.fecha <= b]
+        fila = {"label": f"{MESES[cur.month - 1].capitalize()} {cur.year}", "desde": a, "hasta": b,
+                "total": resumen_servicios(del_mes),
+                "tipos": {t: resumen_servicios([s for s in del_mes if s.tipo == t]) for t in TIPOS}}
+        fila["consumibles"] = sum(cons_mes.get((cur.year, cur.month), {}).values())
+        fila["ganancia_neta"] = fila["total"]["ganancia"] - fila["consumibles"]
+        meses.append(fila)
+        cur = _rango_mes(cur.year, cur.month)[1]
+    return {"lista": lista, "por_tipo": por_tipo, "total": total, "meses": meses}
 
 
 # ── LISTADO ──────────────────────────────────────────────────────────────────
@@ -99,16 +231,12 @@ def resumen_servicios(lista):
 @login_required
 def servicios():
     _require(PERMISO)
-    anio, mes = _mes_param()
-    ini, fin = _rango_mes(anio, mes)
+    rango = _rango_param()
     tipo = request.args.get("tipo", "")
     estado = request.args.get("estado", "")
     q = _placa(request.args.get("q", ""))
 
-    query = ParqServicio.query.filter(ParqServicio.eliminado == False,  # noqa: E712
-                                      ParqServicio.fecha >= ini, ParqServicio.fecha < fin)
-    if tipo in TIPOS:
-        query = query.filter(ParqServicio.tipo == tipo)
+    query = _servicios_rango(rango["ini"], rango["fin"], tipo)
     if estado == "pagado":
         query = query.filter(ParqServicio.pagado == True)  # noqa: E712
     elif estado == "pendiente":
@@ -122,45 +250,60 @@ def servicios():
     cfg = ParqFacturaConfig.obtener()
     return render_template(
         "parqueadero/servicios.html", lista=lista, res=resumen_servicios(lista),
-        mes_param=f"{anio}-{mes:02d}", tipo=tipo, estado=estado, q=q, tipos=TIPOS,
+        rango=rango, tipo=tipo, estado=estado, q=q, tipos=TIPOS,
         cfg=cfg, cop=_cop, hoy=date.today(), nav_tipo=tipo,
     )
+
+
+@parq_serv_bp.route("/servicios/panorama")
+@login_required
+def panorama_servicios():
+    _require(PERMISO)
+    rango = _rango_param()
+    data = panorama(rango["ini"], rango["fin"])
+    return render_template("parqueadero/panorama.html", rango=rango, p=data, tipos=TIPOS,
+                           cfg=ParqFacturaConfig.obtener(), cop=_cop, nav_tipo="panorama")
 
 
 # ── CREAR / EDITAR ───────────────────────────────────────────────────────────
 
 def _guardar_desde_form(s: ParqServicio):
-    """Llena el servicio con los datos del formulario. Devuelve mensaje de error o None."""
+    """Llena el servicio con los datos del formulario y mueve el inventario.
+    Devuelve (error, avisos_de_stock)."""
     f = request.form
     tipo = f.get("tipo", s.tipo)
     if tipo not in TIPOS:
-        return "Tipo de servicio no válido."
+        return "Tipo de servicio no válido.", []
     placa = _placa(f.get("placa"))
     if not placa:
-        return "La placa es obligatoria."
+        return "La placa es obligatoria.", []
     try:
         fecha = date.fromisoformat(f.get("fecha", ""))
     except ValueError:
-        return "La fecha no es válida."
+        return "La fecha no es válida.", []
     mano_obra = _num(f.get("valor_mano_obra"))
     if mano_obra < 0:
-        return "El valor no puede ser negativo."
+        return "El valor no puede ser negativo.", []
 
-    # Materiales (solo mecánica)
+    # Materiales (solo mecánica). Cada renglón puede venir del inventario (mat_insumo).
     materiales = []
     if tipo == "mecanica":
         descs = f.getlist("mat_desc")
-        cants = f.getlist("mat_cant")
-        vals = f.getlist("mat_valor")
-        for d_, c_, v_ in zip(descs, cants, vals):
+        filas = list(zip_longest(descs, f.getlist("mat_cant"), f.getlist("mat_valor"),
+                                 f.getlist("mat_insumo"), fillvalue=""))[:len(descs)]
+        for d_, c_, v_, i_ in filas:
             d_ = (d_ or "").strip()
+            insumo = db.session.get(ParqInsumo, int(i_)) if str(i_).isdigit() else None
+            if insumo and not d_:
+                d_ = insumo.nombre
             if not d_ and not _num(v_):
                 continue
             if not d_:
-                return "Cada material debe tener una descripción."
-            materiales.append((d_[:200], _num(c_, 1.0) or 1.0, _num(v_)))
+                return "Cada material debe tener una descripción.", []
+            cant = _num(c_, 1.0) or 1.0
+            materiales.append((d_[:200], cant, _num(v_), insumo))
     if mano_obra <= 0 and not materiales:
-        return "Ingresa el valor del servicio."
+        return "Ingresa el valor del servicio.", []
 
     km = None
     if tipo == "mecanica" and f.get("kilometraje", "").strip():
@@ -183,10 +326,21 @@ def _guardar_desde_form(s: ParqServicio):
         s.pct_propio = cfg.pct_propio
     s.observaciones = (f.get("observaciones") or "").strip() or None
 
+    # Inventario: devolver lo que había consumido antes y volver a descontar lo de ahora.
+    # Si el insumo ya estaba en el servicio se conserva el costo con que se usó.
+    costos_previos = {m.insumo_id: m.costo_unitario for m in s.materiales if m.insumo_id}
+    if s.id:
+        revertir_consumos(s.id)
     s.materiales.clear()
-    for d_, c_, v_ in materiales:
-        s.materiales.append(ParqServicioMaterial(descripcion=d_, cantidad=c_, valor_unitario=v_))
-    s.valor_materiales = round(sum(c_ * v_ for _, c_, v_ in materiales), 2)
+    for d_, c_, v_, ins in materiales:
+        costo = None
+        if ins and ins.descontable:
+            costo = costos_previos.get(ins.id)
+            if costo is None:
+                costo = float(ins.costo_promedio or 0)
+        s.materiales.append(ParqServicioMaterial(descripcion=d_, cantidad=c_, valor_unitario=v_,
+                                                 insumo=ins, costo_unitario=costo))
+    s.valor_materiales = round(sum(c_ * v_ for _, c_, v_, _i in materiales), 2)
 
     # Pago
     if f.get("pagado"):
@@ -199,7 +353,9 @@ def _guardar_desde_form(s: ParqServicio):
         s.entidad_pago = (f.get("entidad_pago") or "").strip()[:50] or None
     else:
         s.pagado, s.fecha_pago, s.medio_pago, s.entidad_pago = False, None, None, None
-    return None
+    if s.id is None:
+        db.session.add(s)
+    return None, registrar_consumos(s, _usuario())
 
 
 @parq_serv_bp.route("/servicios/nuevo", methods=["GET", "POST"])
@@ -211,14 +367,15 @@ def nuevo_servicio():
         tipo = "lavada"
     s = ParqServicio(tipo=tipo, fecha=date.today(), aplica_reparto=True)
     if request.method == "POST":
-        error = _guardar_desde_form(s)
+        s.registrado_por = _usuario()
+        error, avisos = _guardar_desde_form(s)
         if error:
             flash(error, "danger")
         else:
-            s.registrado_por = _usuario()
-            db.session.add(s)
             db.session.commit()
             flash(f"{s.tipo_label} registrada: {s.placa} por {_cop(s.total)}.", "success")
+            for a in avisos:
+                flash(a, "warning")
             if request.form.get("otro"):
                 return redirect(url_for("parq_servicios.nuevo_servicio", tipo=s.tipo))
             return redirect(url_for("parq_servicios.servicios", tipo=s.tipo,
@@ -232,7 +389,7 @@ def editar_servicio(sid):
     _require(PERMISO)
     s = ParqServicio.query.filter_by(id=sid, eliminado=False).first_or_404()
     if request.method == "POST":
-        error = _guardar_desde_form(s)
+        error, avisos = _guardar_desde_form(s)
         if error:
             flash(error, "danger")
             db.session.rollback()
@@ -240,6 +397,8 @@ def editar_servicio(sid):
         else:
             db.session.commit()
             flash("Servicio actualizado.", "success")
+            for a in avisos:
+                flash(a, "warning")
             return redirect(url_for("parq_servicios.servicios", tipo=s.tipo,
                                     mes=s.fecha.strftime("%Y-%m")))
     return _render_form(s)
@@ -249,8 +408,23 @@ def _render_form(s):
     cfg = ParqFacturaConfig.obtener()
     clientes = {c.placa: {"nombre": c.nombre, "telefono": c.telefono or ""}
                 for c in ParqCliente.query.filter_by(activo=True).all()}
+    usados = {m.insumo_id for m in s.materiales if m.insumo_id}
+    insumos = ParqInsumo.query.filter(db.or_(db.and_(ParqInsumo.activo == True,  # noqa: E712
+                                                     ParqInsumo.area != "lavada"),
+                                             ParqInsumo.id.in_(usados or {0})))\
+        .order_by(ParqInsumo.nombre).all()
+    # Stock disponible para este servicio: lo que hay + lo que él mismo ya había descontado
+    propio = {}
+    for m in s.materiales:
+        if m.insumo_id and m.insumo and m.insumo.descontable:
+            propio[m.insumo_id] = propio.get(m.insumo_id, 0) + float(m.cantidad or 0)
+    insumos_js = {i.id: {"nombre": i.nombre, "unidad": i.unidad, "descontable": i.descontable,
+                         "stock": float(i.stock or 0) + propio.get(i.id, 0),
+                         "costo": float(i.costo_promedio or 0), "precio": float(i.precio_venta or 0)}
+                  for i in insumos}
     return render_template("parqueadero/servicio_form.html", s=s, cfg=cfg, tipos=TIPOS,
-                           clientes=clientes, cop=_cop, hoy=date.today(), nav_tipo=s.tipo)
+                           clientes=clientes, cop=_cop, hoy=date.today(), nav_tipo=s.tipo,
+                           insumos=insumos, insumos_js=insumos_js)
 
 
 # ── PAGO / ELIMINAR ──────────────────────────────────────────────────────────
@@ -290,8 +464,10 @@ def eliminar_servicio(sid):
               "danger")
         return redirect(request.referrer or url_for("parq_servicios.servicios"))
     s.eliminado, s.eliminado_por, s.eliminado_en = True, _usuario(), datetime.now()
+    devueltos = revertir_consumos(s.id)
     db.session.commit()
-    flash("Servicio eliminado.", "success")
+    flash("Servicio eliminado." + (f" Se devolvió al inventario lo que había usado ({len(devueltos)} insumo(s))."
+                                   if devueltos else ""), "success")
     return redirect(request.referrer or url_for("parq_servicios.servicios"))
 
 
@@ -301,11 +477,10 @@ def eliminar_servicio(sid):
 @login_required
 def exportar_servicios():
     _require(PERMISO)
-    anio, mes = _mes_param()
-    ini, fin = _rango_mes(anio, mes)
-    lista = ParqServicio.query.filter(ParqServicio.eliminado == False,  # noqa: E712
-                                      ParqServicio.fecha >= ini, ParqServicio.fecha < fin)\
-        .order_by(ParqServicio.fecha, ParqServicio.id).all()
+    rango = _rango_param()
+    pano = panorama(rango["ini"], rango["fin"])
+    tipo = request.args.get("tipo", "")
+    lista = [s for s in pano["lista"] if tipo not in TIPOS or s.tipo == tipo]
     cfg = ParqFacturaConfig.obtener()
     socio = cfg.nombre_socio or "Socio"
     filas = [{
@@ -313,13 +488,19 @@ def exportar_servicios():
         "Descripción": s.descripcion, "Kilometraje": s.kilometraje,
         "Mano de obra": float(s.valor_mano_obra or 0), "Materiales": float(s.valor_materiales or 0),
         "Total": s.total, "Reparto": f"{float(s.pct_propio):g}/{100 - float(s.pct_propio):g}" if s.aplica_reparto else "No",
-        "Mi parte": s.ingreso_propio, f"Parte {socio}": s.parte_socio,
+        "Costo materiales": s.costo_materiales,
+        "Mi parte": s.ingreso_propio, "Mi ganancia": s.ganancia_propia, f"Parte {socio}": s.parte_socio,
         "Pagado": "Sí" if s.pagado else "No", "Fecha pago": s.fecha_pago, "Medio": s.medio_pago,
         "Factura": s.factura.numero if s.factura and s.factura.estado == "emitida" else "",
     } for s in lista]
     materiales = [{"Fecha": s.fecha, "Placa": s.placa, "Material": m.descripcion,
+                   "Insumo de inventario": m.insumo.nombre if m.insumo else "",
                    "Cantidad": float(m.cantidad), "Valor unitario": float(m.valor_unitario),
-                   "Total": m.total} for s in lista for m in s.materiales]
+                   "Total": m.total,
+                   "Costo unitario": float(m.costo_unitario) if m.costo_unitario is not None else None,
+                   "Costo total": m.costo_total,
+                   "Ganancia": round(m.total - m.costo_total, 2) if m.costo_total is not None else None}
+                  for s in lista for m in s.materiales]
     r = resumen_servicios(lista)
     resumen = [
         {"Concepto": "Servicios", "Valor": r["cantidad"]},
@@ -331,14 +512,34 @@ def exportar_servicios():
         {"Concepto": f"Parte {socio} de lo ya cobrado", "Valor": r["socio_cobrado"]},
         {"Concepto": "Cobrado", "Valor": r["cobrado"]},
         {"Concepto": "Pendiente de cobro", "Valor": r["pendiente"]},
+        {"Concepto": "Costo de materiales usados", "Valor": r["costo_materiales"]},
+        {"Concepto": "Mi ganancia (descontando costo de materiales)", "Valor": r["ganancia"]},
+        {"Concepto": "Sin facturar", "Valor": r["sin_facturar"]},
     ]
+    conceptos = [("Servicios", "cantidad"), ("Total facturable", "total"), ("Mano de obra", "mano_obra"),
+                 ("Mi mano de obra", "propio_mano_obra"), (f"Parte {socio}", "socio"),
+                 ("Venta materiales", "materiales"), ("Costo materiales", "costo_materiales"),
+                 ("Utilidad materiales", "utilidad_materiales"), ("Mi ganancia", "ganancia"),
+                 ("Consumibles comprados (gasto)", "consumibles"), ("Ganancia neta", "ganancia_neta"),
+                 ("Cobrado", "cobrado"), ("Pendiente de cobro", "pendiente"), ("Sin facturar", "sin_facturar")]
+    comparativo = [{"Concepto": lbl, "Lavadas": pano["por_tipo"]["lavada"][k],
+                    "Mecánica": pano["por_tipo"]["mecanica"][k], "Total": pano["total"][k]}
+                   for lbl, k in conceptos]
+    por_mes = [{"Mes": m["label"], "Lavadas (n)": m["tipos"]["lavada"]["cantidad"],
+                "Lavadas $": m["tipos"]["lavada"]["total"], "Mecánica (n)": m["tipos"]["mecanica"]["cantidad"],
+                "Mecánica $": m["tipos"]["mecanica"]["total"], "Total": m["total"]["total"],
+                "Mi ganancia": m["total"]["ganancia"], "Consumibles": m["consumibles"],
+                "Ganancia neta": m["ganancia_neta"], "Pendiente cobro": m["total"]["pendiente"],
+                "Sin facturar": m["total"]["sin_facturar"]} for m in pano["meses"]]
     buf = io.BytesIO()
     with pd.ExcelWriter(buf, engine="openpyxl") as xw:
         pd.DataFrame(resumen).to_excel(xw, sheet_name="Resumen", index=False)
+        pd.DataFrame(comparativo).to_excel(xw, sheet_name="Lavadas vs mecánica", index=False)
+        pd.DataFrame(por_mes).to_excel(xw, sheet_name="Por mes", index=False)
         pd.DataFrame(filas or [{"Fecha": "Sin servicios"}]).to_excel(xw, sheet_name="Servicios", index=False)
         pd.DataFrame(materiales or [{"Material": "Sin materiales"}]).to_excel(xw, sheet_name="Materiales", index=False)
     buf.seek(0)
-    return send_file(buf, as_attachment=True, download_name=f"Servicios_{anio}-{mes:02d}.xlsx",
+    return send_file(buf, as_attachment=True, download_name=f"Servicios_{rango['desde']}_a_{rango['hasta']}.xlsx",
                      mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
 
 

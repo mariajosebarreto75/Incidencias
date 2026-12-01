@@ -34,7 +34,8 @@ from app.models.parq_pago    import ParqPago           # noqa: F401
 from app.models.parq_salida  import ParqSalida         # noqa: F401
 from app.models.parq_cierre  import ParqCierre         # noqa: F401
 from app.models.parq_servicio import (ParqServicio, ParqServicioMaterial,  # noqa: F401
-                                      ParqFactura, ParqFacturaItem, ParqFacturaConfig)
+                                      ParqFactura, ParqFacturaItem, ParqFacturaConfig,
+                                      ParqInsumo, ParqInsumoMov)
 from app.models.disponibilidad import DispSede, DispDia, DispCarga, DispAlias  # noqa: F401
 from app.routes.auth import auth
 from app.routes.dashboard import dashboard
@@ -47,6 +48,7 @@ from app.routes.compromisos import compromisos_bp
 from app.routes.escalamiento import esc_bp
 from app.routes.parqueadero  import parq_bp
 from app.routes.parq_servicios import parq_serv_bp
+from app.routes.parq_inventario import parq_inv_bp
 from app.routes.disponibilidad import disp_bp
 
 
@@ -87,6 +89,9 @@ _MIGRACIONES = [
     "ALTER TABLE horas_extras ADD COLUMN IF NOT EXISTS obs_director TEXT",
     # Disponibilidad: vínculo del día con la carga validada
     "ALTER TABLE disp_dias ADD COLUMN IF NOT EXISTS carga_id INTEGER",
+    # Parqueadero: materiales de mecánica que salen del inventario de insumos
+    "ALTER TABLE parq_servicio_materiales ADD COLUMN IF NOT EXISTS insumo_id INTEGER REFERENCES parq_insumos(id)",
+    "ALTER TABLE parq_servicio_materiales ADD COLUMN IF NOT EXISTS costo_unitario NUMERIC(12,2)",
 ]
 
 _SUPERVISORES_SEED = [
@@ -357,6 +362,7 @@ def create_app():
     app.register_blueprint(esc_bp)
     app.register_blueprint(parq_bp)
     app.register_blueprint(parq_serv_bp)
+    app.register_blueprint(parq_inv_bp)
     app.register_blueprint(disp_bp)
 
     # Seed tarifas por defecto (solo si la tabla está vacía)

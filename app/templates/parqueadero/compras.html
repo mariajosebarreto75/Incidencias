@@ -1,0 +1,83 @@
+{% extends "parqueadero/base.html" %}
+{% block title %}Compras de insumos{% endblock %}
+
+{% block extra_head %}
+<style>
+.pq-kpi-value.sm{font-size:1.15rem;}
+.iv-num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums;}
+.sv-presets{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:10px;}
+.sv-chip{padding:5px 12px;border-radius:20px;border:1.5px solid var(--border);background:var(--surface);font-size:.75rem;font-weight:600;color:var(--text-sub);}
+.sv-chip:hover{border-color:var(--cyan);color:var(--cyan);}
+.sv-chip.on{background:var(--cyan);border-color:var(--cyan);color:#fff;}
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="pq-page-header">
+  <div class="pq-page-title"><i class="bi bi-receipt"></i> Compras de insumos</div>
+  <div class="pq-page-sub">{{ rango.etiqueta }}</div>
+  <div class="pq-page-actions">
+    <a href="{{ url_for('parq_inventario.nueva_compra') }}" class="btn btn-primary"><i class="bi bi-cart-plus"></i> Registrar compra</a>
+    <a href="{{ url_for('parq_inventario.inventario') }}" class="btn btn-secondary" style="color:#fff;border-color:rgba(255,255,255,.3);background:rgba(255,255,255,.1);"><i class="bi bi-box-seam"></i> Inventario</a>
+    <a href="{{ url_for('parq_inventario.exportar_inventario', desde=rango.desde, hasta=rango.hasta) }}" class="btn btn-secondary" style="color:#fff;border-color:rgba(255,255,255,.3);background:rgba(255,255,255,.1);"><i class="bi bi-file-earmark-excel"></i> Excel</a>
+  </div>
+</div>
+
+<div class="pq-content">
+  <div class="sv-presets">
+    {% for p in rango.presets %}
+    <a href="{{ url_for('parq_inventario.compras', desde=p.desde, hasta=p.hasta) }}" class="sv-chip {{ 'on' if p.activo }}">{{ p.label }}</a>
+    {% endfor %}
+  </div>
+  <form method="get" class="pq-filters">
+    <label class="form-label" style="margin:0;">Desde</label><input type="date" name="desde" value="{{ rango.desde }}" class="form-control">
+    <label class="form-label" style="margin:0;">Hasta</label><input type="date" name="hasta" value="{{ rango.hasta }}" class="form-control">
+    <button class="btn btn-secondary"><i class="bi bi-funnel"></i> Ver</button>
+  </form>
+
+  <div class="pq-kpi-row">
+    <div class="pq-kpi"><div class="pq-kpi-label">Total comprado</div><div class="pq-kpi-value sm">{{ cop(tot.total) }}</div>
+      <div class="pq-kpi-sub">{{ lista|length }} renglón(es)</div></div>
+    <div class="pq-kpi"><div class="pq-kpi-label">A inventario</div><div class="pq-kpi-value sm">{{ cop(tot.descontable) }}</div>
+      <div class="pq-kpi-sub">Se descuenta al usarlo</div></div>
+    <div class="pq-kpi"><div class="pq-kpi-label">Consumo libre (gasto)</div><div class="pq-kpi-value sm" style="color:#7c3aed;">{{ cop(tot.libre) }}</div>
+      <div class="pq-kpi-sub">Grasa, jabón y similares</div></div>
+    <div class="pq-kpi"><div class="pq-kpi-label">Por área</div><div class="pq-kpi-value sm" style="font-size:.9rem;line-height:1.5;">
+      Mecánica {{ cop(tot.mecanica) }}<br>Lavadas {{ cop(tot.lavada) }}{% if tot.general %}<br>General {{ cop(tot.general) }}{% endif %}</div></div>
+  </div>
+
+  <div class="pq-card">
+    <div class="pq-table-wrap">
+      <table class="pq-table">
+        <thead><tr><th>Fecha</th><th>Insumo</th><th class="iv-num">Cantidad</th><th class="iv-num">Costo c/u</th><th class="iv-num">Total</th>
+          <th>Proveedor</th><th>Nota</th><th>Registró</th><th></th></tr></thead>
+        <tbody>
+        {% for m in lista %}
+        <tr>
+          <td style="white-space:nowrap;">{{ m.fecha.strftime('%d/%m/%Y') }}</td>
+          <td><a href="{{ url_for('parq_inventario.ver_insumo', iid=m.insumo_id) }}" style="font-weight:700;">{{ m.insumo.nombre }}</a>
+            {% if not m.insumo.descontable %}<div class="pq-kpi-sub" style="color:#7c3aed;">Consumo libre</div>{% endif %}</td>
+          <td class="iv-num">{{ '%g' % (m.cantidad|float) }} {{ m.insumo.unidad }}</td>
+          <td class="iv-num">{{ cop(m.costo_unitario) }}</td>
+          <td class="iv-num" style="font-weight:700;">{{ cop(m.valor_total) }}</td>
+          <td>{{ m.proveedor or '—' }}</td>
+          <td class="pq-kpi-sub">{{ m.observaciones or '' }}</td>
+          <td class="pq-kpi-sub">{{ m.usuario or '' }}</td>
+          <td>
+            {% if current_user.tiene_permiso('parqueadero.eliminar') %}
+            <form method="post" action="{{ url_for('parq_inventario.eliminar_movimiento', mid=m.id) }}"
+                  onsubmit="return confirm('¿Eliminar esta compra? Se recalculan stock y costo.')">
+              <button class="btn btn-sm btn-danger" title="Eliminar"><i class="bi bi-trash3"></i></button>
+            </form>
+            {% endif %}
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="9" style="text-align:center;color:var(--text-muted);padding:28px;">Sin compras en este periodo.</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}

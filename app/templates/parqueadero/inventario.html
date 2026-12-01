@@ -1,0 +1,135 @@
+{% extends "parqueadero/base.html" %}
+{% block title %}Inventario de insumos{% endblock %}
+
+{% block extra_head %}
+<style>
+.pq-kpi-value.sm{font-size:1.15rem;}
+.iv-num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums;}
+.iv-libre{display:inline-flex;align-items:center;gap:4px;font-size:.7rem;font-weight:700;color:#7c3aed;background:#f5f3ff;border-radius:20px;padding:2px 8px;}
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="pq-page-header">
+  <div class="pq-page-title"><i class="bi bi-box-seam"></i> Inventario de insumos</div>
+  <div class="pq-page-sub">Lo que compras, cuánto te costó, en cuánto lo vendes y cuánto te deja. Se descuenta solo al usarlo en una mecánica.</div>
+  <div class="pq-page-actions">
+    <a href="{{ url_for('parq_inventario.nueva_compra') }}" class="btn btn-primary"><i class="bi bi-cart-plus"></i> Registrar compra</a>
+    <a href="{{ url_for('parq_inventario.nuevo_insumo') }}" class="btn btn-primary"><i class="bi bi-plus-lg"></i> Nuevo insumo</a>
+    <a href="{{ url_for('parq_inventario.compras') }}" class="btn btn-secondary" style="color:#fff;border-color:rgba(255,255,255,.3);background:rgba(255,255,255,.1);"><i class="bi bi-receipt"></i> Compras</a>
+    <a href="{{ url_for('parq_inventario.exportar_inventario') }}" class="btn btn-secondary" style="color:#fff;border-color:rgba(255,255,255,.3);background:rgba(255,255,255,.1);"><i class="bi bi-file-earmark-excel"></i> Excel</a>
+  </div>
+</div>
+
+<div class="pq-content">
+  <div class="pq-kpi-row">
+    <div class="pq-kpi">
+      <div class="pq-kpi-label">Valor del inventario</div>
+      <div class="pq-kpi-value sm">{{ cop(kpi.valor) }}</div>
+      <div class="pq-kpi-sub">Stock × costo promedio</div>
+    </div>
+    <div class="pq-kpi">
+      <div class="pq-kpi-label">Insumos activos</div>
+      <div class="pq-kpi-value sm">{{ kpi.activos }}</div>
+      <div class="pq-kpi-sub">{{ kpi.libres }} de consumo libre</div>
+    </div>
+    <div class="pq-kpi">
+      <div class="pq-kpi-label">Por reponer</div>
+      <div class="pq-kpi-value sm" style="{% if kpi.bajo %}color:#b91c1c;{% endif %}">{{ kpi.bajo }}</div>
+      <div class="pq-kpi-sub">{% if kpi.negativos %}<b style="color:#b91c1c;">{{ kpi.negativos }} en negativo</b>{% else %}En o bajo el mínimo{% endif %}</div>
+    </div>
+    <div class="pq-kpi">
+      <div class="pq-kpi-label">Compras del mes</div>
+      <div class="pq-kpi-value sm">{{ cop(kpi.compras_mes) }}</div>
+      <div class="pq-kpi-sub"><a href="{{ url_for('parq_inventario.compras') }}" style="color:var(--cyan);font-weight:700;">Ver compras</a></div>
+    </div>
+  </div>
+
+  <form method="get" class="pq-filters">
+    <input type="search" name="q" value="{{ q }}" class="form-control" placeholder="Buscar insumo o categoría">
+    <select name="area" class="form-control form-select">
+      <option value="">Todas las áreas</option>
+      {% for k, v in areas.items() %}<option value="{{ k }}" {{ 'selected' if area == k }}>{{ v }}</option>{% endfor %}
+    </select>
+    <select name="estado" class="form-control form-select">
+      <option value="">Activos</option>
+      <option value="bajo" {{ 'selected' if estado == 'bajo' }}>Por reponer</option>
+      <option value="inactivos" {{ 'selected' if estado == 'inactivos' }}>Inactivos</option>
+    </select>
+    <button class="btn btn-secondary"><i class="bi bi-funnel"></i> Filtrar</button>
+  </form>
+
+  <div class="pq-card" style="margin-bottom:20px;">
+    <div class="pq-table-wrap">
+      <table class="pq-table">
+        <thead><tr>
+          <th>Insumo</th><th>Área</th><th class="iv-num">Stock</th><th class="iv-num">Costo c/u</th>
+          <th class="iv-num">Precio venta</th><th class="iv-num">Te deja c/u</th><th class="iv-num">Margen</th>
+          <th class="iv-num">Valor en stock</th><th></th>
+        </tr></thead>
+        <tbody>
+        {% for i in lista %}
+        <tr>
+          <td>
+            <a href="{{ url_for('parq_inventario.ver_insumo', iid=i.id) }}" style="font-weight:700;color:var(--teal-dark);">{{ i.nombre }}</a>
+            <div class="pq-kpi-sub">{{ i.categoria or '' }}{% if not i.descontable %} <span class="iv-libre"><i class="bi bi-infinity"></i> Consumo libre</span>{% endif %}</div>
+          </td>
+          <td>{{ i.area_label }}</td>
+          <td class="iv-num">
+            {% if i.descontable %}
+              <b style="{% if i.stock|float < 0 %}color:#b91c1c;{% elif i.bajo_minimo %}color:#b45309;{% endif %}">{{ '%g' % (i.stock|float) }}</b> {{ i.unidad }}
+              {% if i.bajo_minimo %}<div><span class="badge badge-danger" style="font-size:.64rem;">Reponer · mín {{ '%g' % (i.stock_minimo|float) }}</span></div>{% endif %}
+            {% else %}<span class="pq-kpi-sub">No se descuenta</span>{% endif %}
+          </td>
+          <td class="iv-num">{{ cop(i.costo_promedio) }}</td>
+          <td class="iv-num">{{ cop(i.precio_venta) if i.precio_venta|float else '—' }}{% if not i.descontable and i.precio_venta|float %}<div class="pq-kpi-sub">por uso</div>{% endif %}</td>
+          <td class="iv-num" style="font-weight:700;{% if i.ganancia_unitaria < 0 %}color:#b91c1c;{% else %}color:#15803d;{% endif %}">
+            {{ cop(i.ganancia_unitaria) if i.precio_venta|float and i.descontable else '—' }}</td>
+          <td class="iv-num">
+            {% if i.margen is not none %}<b>{{ i.margen }}%</b>{% if i.markup is not none %}<div class="pq-kpi-sub">{{ i.markup }}% sobre costo</div>{% endif %}{% else %}—{% endif %}
+          </td>
+          <td class="iv-num">{{ cop(i.valor_stock) if i.descontable else '—' }}</td>
+          <td style="white-space:nowrap;">
+            <a href="{{ url_for('parq_inventario.nueva_compra', insumo=i.id) }}" class="btn btn-sm btn-primary" title="Registrar compra"><i class="bi bi-cart-plus"></i></a>
+            <a href="{{ url_for('parq_inventario.ver_insumo', iid=i.id) }}" class="btn btn-sm btn-secondary" title="Movimientos y ajuste"><i class="bi bi-clock-history"></i></a>
+            <a href="{{ url_for('parq_inventario.editar_insumo', iid=i.id) }}" class="btn btn-sm btn-secondary" title="Editar"><i class="bi bi-pencil"></i></a>
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="9" style="text-align:center;color:var(--text-muted);padding:32px;">
+          No hay insumos{% if q or area or estado %} con este filtro{% endif %}.
+          <a href="{{ url_for('parq_inventario.nuevo_insumo') }}" style="color:var(--cyan);font-weight:700;">Crear el primero</a>
+        </td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="pq-card">
+    <div class="pq-card-header"><i class="bi bi-clock-history" style="color:var(--cyan);"></i><span class="pq-card-title">Últimos movimientos</span></div>
+    <div class="pq-table-wrap">
+      <table class="pq-table">
+        <thead><tr><th>Fecha</th><th>Insumo</th><th>Movimiento</th><th class="iv-num">Cantidad</th><th class="iv-num">Valor</th><th>Detalle</th></tr></thead>
+        <tbody>
+        {% for m in movs %}
+        <tr>
+          <td style="white-space:nowrap;">{{ m.fecha.strftime('%d/%m/%Y') }}</td>
+          <td><a href="{{ url_for('parq_inventario.ver_insumo', iid=m.insumo_id) }}" style="font-weight:600;">{{ m.insumo.nombre }}</a></td>
+          <td>{% if m.tipo == 'compra' %}<span class="badge badge-success">Compra</span>{% elif m.tipo == 'consumo' %}<span class="badge badge-info">Uso</span>{% else %}<span class="badge badge-warning">Ajuste</span>{% endif %}</td>
+          <td class="iv-num" style="font-weight:700;">{{ '%+g' % (m.cantidad|float) }} {{ m.insumo.unidad }}</td>
+          <td class="iv-num">{{ cop(m.valor_total) }}</td>
+          <td class="pq-kpi-sub">
+            {% if m.servicio %}<a href="{{ url_for('parq_servicios.editar_servicio', sid=m.servicio_id) }}" style="color:var(--cyan);">{{ m.servicio.tipo_label }} {{ m.servicio.placa }}</a>
+            {% else %}{{ m.proveedor or '' }} {{ m.observaciones or '' }}{% endif %}
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="6" style="text-align:center;color:var(--text-muted);padding:20px;">Sin movimientos todavía.</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}

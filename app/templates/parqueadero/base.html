@@ -178,6 +178,10 @@ body.sidebar-collapsed .nh-main{margin-left:0;}
       </a>
       {% endif %}
       {% if current_user.tiene_permiso('parqueadero.servicios') %}
+      <a class="parq-nav-link {% if nav_tipo == 'panorama' %}active{% endif %}"
+         href="{{ url_for('parq_servicios.panorama_servicios') }}">
+        <i class="bi bi-bar-chart-line-fill"></i> Panorama servicios
+      </a>
       <a class="parq-nav-link {% if nav_tipo == 'lavada' %}active{% endif %}"
          href="{{ url_for('parq_servicios.servicios', tipo='lavada') }}">
         <i class="bi bi-droplet-fill"></i> Lavadas
@@ -185,6 +189,10 @@ body.sidebar-collapsed .nh-main{margin-left:0;}
       <a class="parq-nav-link {% if nav_tipo == 'mecanica' %}active{% endif %}"
          href="{{ url_for('parq_servicios.servicios', tipo='mecanica') }}">
         <i class="bi bi-wrench-adjustable"></i> Mecánica
+      </a>
+      <a class="parq-nav-link {% if nav_tipo == 'inventario' %}active{% endif %}"
+         href="{{ url_for('parq_inventario.inventario') }}">
+        <i class="bi bi-box-seam"></i> Inventario insumos
       </a>
       <a class="parq-nav-link {% if request.endpoint in ('parq_servicios.facturas','parq_servicios.nueva_factura','parq_servicios.ver_factura') %}active{% endif %}"
          href="{{ url_for('parq_servicios.facturas') }}">
