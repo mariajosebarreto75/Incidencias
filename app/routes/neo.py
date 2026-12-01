@@ -400,7 +400,10 @@ def home_neo():
 
     if u.tiene_permiso("disponibilidad.ver"):
         disp_links = [{"label": "Indicador", "icon": "bi-activity", "url": url_for("disponibilidad.dashboard"),
-                        "desc": "Disponibilidad diaria y del mes por sede"}]
+                        "desc": "Disponibilidad diaria y del mes por sede"},
+                       {"label": "Actividades por recurso", "icon": "bi-grid-3x3",
+                        "url": url_for("disponibilidad.actividades"),
+                        "desc": "Qué día trabajó cada recurso y cuántas actividades"}]
         if u.tiene_permiso("disponibilidad.cargar"):
             disp_links.append({"label": "Cargar archivos", "icon": "bi-cloud-arrow-up-fill",
                                "url": url_for("disponibilidad.cargar"),
@@ -1679,7 +1682,10 @@ def home_otros():
 
     if u.tiene_permiso("disponibilidad.ver"):
         disp_links = [{"label": "Indicador", "icon": "bi-activity", "url": url_for("disponibilidad.dashboard"),
-                        "desc": "Disponibilidad diaria y del mes por sede"}]
+                        "desc": "Disponibilidad diaria y del mes por sede"},
+                       {"label": "Actividades por recurso", "icon": "bi-grid-3x3",
+                        "url": url_for("disponibilidad.actividades"),
+                        "desc": "Qué día trabajó cada recurso y cuántas actividades"}]
         if u.tiene_permiso("disponibilidad.cargar"):
             disp_links.append({"label": "Cargar archivos", "icon": "bi-cloud-arrow-up-fill",
                                "url": url_for("disponibilidad.cargar"),

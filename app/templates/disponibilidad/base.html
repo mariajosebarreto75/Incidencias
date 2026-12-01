@@ -173,6 +173,10 @@ body.sidebar-collapsed .nh-main{margin-left:0;}
          href="{{ url_for('disponibilidad.dashboard') }}">
         <i class="bi bi-speedometer2"></i> Indicador
       </a>
+      <a class="parq-nav-link {% if request.endpoint == 'disponibilidad.actividades' %}active{% endif %}"
+         href="{{ url_for('disponibilidad.actividades') }}">
+        <i class="bi bi-grid-3x3"></i> Actividades por recurso
+      </a>
       {% if current_user.tiene_permiso('disponibilidad.cargar') %}
       <a class="parq-nav-link {% if request.endpoint == 'disponibilidad.cargar' %}active{% endif %}"
          href="{{ url_for('disponibilidad.cargar') }}">

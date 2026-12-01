@@ -425,7 +425,8 @@ def construir(datos: dict, correcciones: dict, alias: dict, contratados: dict,
             res["filas_total"] += 1
             r = recursos[sede].setdefault(item["codigo"], {
                 "recurso": item["codigo"], "actividades": 0, "minutos": 0,
-                "inicio": None, "fin": None})
+                "inicio": None, "fin": None, "registradas": 0})
+            r["registradas"] += 1
             if fila["e"]:
                 res["excluidas_estado"] += 1
                 continue
@@ -565,6 +566,7 @@ def calcular_sede(sede: str, fecha: date, recursos: dict, plan_sede: dict,
             "trabajo": trabajo,
             "estado": estado,
             "actividades": r["actividades"] if r else 0,
+            "registradas": r.get("registradas", 0) if r else 0,   # todas las filas del exporte
             "horas": round((r["minutos"] if r else 0) / 60, 2),
             "inicio": r["inicio"] if r else None,
             "fin": r["fin"] if r else None,

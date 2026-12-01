@@ -4,6 +4,7 @@ validación cruzada y cálculo del indicador diario y mensual.
 """
 import io
 import json
+import re
 from calendar import monthrange
 from datetime import date, datetime, timedelta
 
@@ -35,6 +36,20 @@ def _mes_param():
         date(anio, mes, 1)
     except (ValueError, IndexError):
         anio, mes = hoy.year, hoy.month
+    return anio, mes
+
+
+def _mes_con_datos():
+    """Mes pedido; si no se pidió y el mes actual aún no tiene días cargados, el último mes con datos."""
+    anio, mes = _mes_param()
+    if not request.args.get("mes"):
+        ini = date(anio, mes, 1)
+        if not DispDia.query.filter(DispDia.fecha >= ini).first():
+            ultimo = DispDia.query.filter(DispDia.fecha < ini).order_by(DispDia.fecha.desc()).first()
+            if ultimo:
+                anio, mes = ultimo.fecha.year, ultimo.fecha.month
+                flash(f"Este mes todavía no tiene días cargados; se muestra {ultimo.fecha.strftime('%m/%Y')}.",
+                      "info")
     return anio, mes
 
 
@@ -103,16 +118,7 @@ def resumen_mes(anio: int, mes: int):
 @login_required
 def dashboard():
     _require("disponibilidad.ver")
-    anio, mes = _mes_param()
-    if not request.args.get("mes"):
-        # Al iniciar un mes todavía no hay días cargados: abrir el último mes con datos
-        ini = date(anio, mes, 1)
-        if not DispDia.query.filter(DispDia.fecha >= ini).first():
-            ultimo = DispDia.query.filter(DispDia.fecha < ini).order_by(DispDia.fecha.desc()).first()
-            if ultimo:
-                anio, mes = ultimo.fecha.year, ultimo.fecha.month
-                flash(f"Este mes todavía no tiene días cargados; se muestra {ultimo.fecha.strftime('%m/%Y')}.",
-                      "info")
+    anio, mes = _mes_con_datos()
     filas, totales, general = resumen_mes(anio, mes)
     return render_template(
         "disponibilidad/dashboard.html",
@@ -120,6 +126,96 @@ def dashboard():
         mes_str=f"{anio}-{mes:02d}", sedes=ds.SEDES, nombre_sede=NOMBRE_SEDE,
         sin_config=not all(totales[s]["contratados"] for s in ds.SEDES),
     )
+
+
+# ── ACTIVIDADES POR RECURSO (matriz recurso × día) ───────────────────────────
+
+def _codigo_vista(cod):
+    """BOLV406 → BOLV-406 (como viene en los exportes)."""
+    m = re.fullmatch(r"([A-Z]+)(\d+)([A-Z]*)", cod or "")
+    return f"{m.group(1)}-{m.group(2)}{m.group(3)}" if m else (cod or "")
+
+
+def matriz_actividades(anio: int, mes: int, sede: str = "", modo: str = "validas"):
+    """Por recurso: actividades de cada día del mes, total y días trabajados.
+    modo = validas (las que cuentan para el indicador) | todas (todas las filas del exporte)."""
+    ultimo = monthrange(anio, mes)[1]
+    q = DispDia.query.filter(DispDia.fecha >= date(anio, mes, 1), DispDia.fecha <= date(anio, mes, ultimo))
+    if sede:
+        q = q.filter(DispDia.sede == sede)
+    filas, cargados, sin_registradas = {}, set(), set()
+    for d in q.all():
+        cargados.add(d.fecha.day)
+        try:
+            detalle = json.loads(d.detalle_json or "[]")
+        except ValueError:
+            detalle = []
+        for r in detalle:
+            cod = r.get("recurso") or ""
+            if not cod:
+                continue
+            f = filas.setdefault((cod, d.sede), {"recurso": cod, "vista": _codigo_vista(cod), "sede": d.sede,
+                                                 "dias": {}, "total": 0, "trabajados": 0, "plan": 0})
+            act = int(r.get("actividades") or 0)
+            if modo == "todas":
+                if "registradas" in r:
+                    act = int(r.get("registradas") or 0)
+                else:
+                    sin_registradas.add(d.fecha.day)   # día cargado antes de guardar este dato
+            # estado: ok | sin_actividad (en plan, no trabajó) | no_en_plan (trabajó sin estar en plan)
+            f["dias"][d.fecha.day] = {"n": act, "estado": r.get("estado", "")}
+            f["total"] += act
+            f["trabajados"] += 1 if act > 0 else 0
+            f["plan"] += 1 if r.get("en_plan") else 0
+    lista = sorted(filas.values(), key=lambda x: (-x["total"], x["recurso"]))
+    por_dia = {n: sum(f["dias"].get(n, {}).get("n", 0) for f in lista) for n in range(1, ultimo + 1)}
+    return lista, por_dia, sorted(cargados), ultimo, sorted(sin_registradas)
+
+
+@disp_bp.route("/actividades")
+@login_required
+def actividades():
+    _require("disponibilidad.ver")
+    anio, mes = _mes_con_datos()
+    sede = request.args.get("sede", "")
+    sede = sede if sede in ds.SEDES else ""
+    modo = "todas" if request.args.get("modo") == "todas" else "validas"
+    lista, por_dia, cargados, ultimo, sin_reg = matriz_actividades(anio, mes, sede, modo)
+    dias = [{"n": n, "fecha": date(anio, mes, n), "medio": ds.tipo_de_dia(date(anio, mes, n))[0] == "medio",
+             "cargado": n in cargados} for n in range(1, ultimo + 1)]
+    return render_template("disponibilidad/actividades.html", lista=lista, por_dia=por_dia, dias=dias,
+                           total=sum(por_dia.values()), mes_str=f"{anio}-{mes:02d}", sede=sede,
+                           sedes=ds.SEDES, nombre_sede=NOMBRE_SEDE, modo=modo, sin_reg=sin_reg)
+
+
+@disp_bp.route("/actividades/exportar")
+@login_required
+def exportar_actividades():
+    _require("disponibilidad.ver")
+    anio, mes = _mes_param()
+    sede = request.args.get("sede", "")
+    sede = sede if sede in ds.SEDES else ""
+    modo = "todas" if request.args.get("modo") == "todas" else "validas"
+    lista, por_dia, _, ultimo, _ = matriz_actividades(anio, mes, sede, modo)
+    filas = []
+    for f in lista:
+        fila = {"Recurso": f["vista"], "Sede": NOMBRE_SEDE.get(f["sede"], f["sede"])}
+        for n in range(1, ultimo + 1):
+            fila[n] = f["dias"].get(n, {}).get("n") or None
+        fila["Total"] = f["total"]
+        fila["Días trabajados"] = f["trabajados"]
+        filas.append(fila)
+    tot = {"Recurso": "TOTAL", "Sede": ""}
+    tot.update({n: por_dia[n] or None for n in range(1, ultimo + 1)})
+    tot["Total"] = sum(por_dia.values())
+    filas.append(tot)
+    buf = io.BytesIO()
+    pd.DataFrame(filas).to_excel(buf, index=False, sheet_name="Actividades", engine="openpyxl")
+    buf.seek(0)
+    nombre = (f"Actividades_{'todas' if modo == 'todas' else 'validas'}_{anio}-{mes:02d}"
+              f"{'_' + NOMBRE_SEDE[sede] if sede else ''}.xlsx")
+    return send_file(buf, as_attachment=True, download_name=nombre,
+                     mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
 
 
 # ── CARGA DE ARCHIVOS ────────────────────────────────────────────────────────
