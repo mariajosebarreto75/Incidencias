@@ -62,8 +62,13 @@ def inventario():
     hoy = date.today()
     compras_mes = db.session.query(db.func.coalesce(db.func.sum(ParqInsumoMov.valor_total), 0))\
         .filter(ParqInsumoMov.tipo == "compra", ParqInsumoMov.fecha >= hoy.replace(day=1)).scalar()
+    total_comprado = db.session.query(db.func.coalesce(db.func.sum(ParqInsumoMov.valor_total), 0))\
+        .filter(ParqInsumoMov.tipo == "compra").scalar()
     kpi = {
         "valor": sum(i.valor_stock for i in activos),
+        "valor_desc": sum(i.valor_stock for i in activos if i.descontable),
+        "valor_libre": sum(i.valor_stock for i in activos if not i.descontable),
+        "total_comprado": float(total_comprado or 0),
         "activos": len(activos),
         "bajo": sum(1 for i in activos if i.bajo_minimo),
         "negativos": sum(1 for i in activos if i.descontable and _f(i.stock) < 0),
@@ -324,7 +329,7 @@ def exportar_inventario():
     filas = [{
         "Insumo": i.nombre, "Área": i.area_label, "Categoría": i.categoria, "Unidad": i.unidad,
         "Tipo": "Descontable" if i.descontable else "Consumo libre",
-        "Stock": _f(i.stock) if i.descontable else None, "Stock mínimo": _f(i.stock_minimo),
+        "Stock": _f(i.stock), "Stock mínimo": _f(i.stock_minimo),
         "Costo promedio": _f(i.costo_promedio), "Precio venta": _f(i.precio_venta),
         "Ganancia por unidad": i.ganancia_unitaria, "Margen % (sobre venta)": i.margen,
         "% sobre costo": i.markup, "Valor en stock": i.valor_stock, "Activo": "Sí" if i.activo else "No",

@@ -168,11 +168,14 @@ class ParqInsumo(db.Model):
 
     @property
     def valor_stock(self):
-        return round(max(_f(self.stock), 0) * _f(self.costo_promedio), 2) if self.descontable else 0.0
+        """Lo que vale lo que hay. Incluye los de consumo libre: su stock sube con cada compra
+        y baja solo cuando se ajusta a mano (ej. se acabó el tarro)."""
+        return round(max(_f(self.stock), 0) * _f(self.costo_promedio), 2)
 
     @property
     def bajo_minimo(self):
-        return self.descontable and _f(self.stock) <= _f(self.stock_minimo)
+        return _f(self.stock_minimo) > 0 and _f(self.stock) <= _f(self.stock_minimo) \
+            or (self.descontable and _f(self.stock) < 0)
 
     @property
     def area_label(self):

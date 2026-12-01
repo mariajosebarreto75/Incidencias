@@ -25,13 +25,11 @@
 
 <div class="pq-content">
   <div class="pq-kpi-row">
-    {% if ins.descontable %}
     <div class="pq-kpi">
       <div class="pq-kpi-label">Stock</div>
       <div class="pq-kpi-value sm" style="{% if ins.stock|float < 0 %}color:#b91c1c;{% elif ins.bajo_minimo %}color:#b45309;{% endif %}">{{ '%g' % (ins.stock|float) }} {{ ins.unidad }}</div>
       <div class="pq-kpi-sub">Mínimo {{ '%g' % (ins.stock_minimo|float) }} · valor {{ cop(ins.valor_stock) }}</div>
     </div>
-    {% endif %}
     <div class="pq-kpi">
       <div class="pq-kpi-label">Costo promedio</div>
       <div class="pq-kpi-value sm">{{ cop(ins.costo_promedio) }}</div>
@@ -60,7 +58,7 @@
       <div class="pq-table-wrap">
         <table class="pq-table">
           <thead><tr><th>Fecha</th><th>Movimiento</th><th class="iv-num">Cantidad</th><th class="iv-num">Costo c/u</th>
-            <th class="iv-num">Valor</th>{% if ins.descontable %}<th class="iv-num">Saldo</th>{% endif %}<th>Detalle</th><th></th></tr></thead>
+            <th class="iv-num">Valor</th><th class="iv-num">Saldo</th><th>Detalle</th><th></th></tr></thead>
           <tbody>
           {% for m in movs %}
           <tr>
@@ -69,7 +67,7 @@
             <td class="iv-num" style="font-weight:700;">{{ '%+g' % (m.cantidad|float) }}</td>
             <td class="iv-num">{{ cop(m.costo_unitario) }}</td>
             <td class="iv-num">{{ cop(m.valor_total) }}</td>
-            {% if ins.descontable %}<td class="iv-num">{{ '%g' % (m.stock_despues|float) if m.stock_despues is not none else '' }}</td>{% endif %}
+            <td class="iv-num">{{ '%g' % (m.stock_despues|float) if m.stock_despues is not none else '' }}</td>
             <td class="pq-kpi-sub">
               {% if m.servicio %}<a href="{{ url_for('parq_servicios.editar_servicio', sid=m.servicio_id) }}" style="color:var(--cyan);font-weight:600;">{{ m.servicio.tipo_label }} {{ m.servicio.placa }}</a>
               {% else %}{{ m.proveedor or '' }}{% if m.proveedor and m.observaciones %} · {% endif %}{{ m.observaciones or '' }}{% endif %}
@@ -93,7 +91,12 @@
     </div>
 
     <div>
-      {% if ins.descontable %}
+      {% if not ins.descontable %}
+      <div class="pq-card" style="margin-bottom:16px;"><div class="pq-card-body pq-kpi-sub" style="font-size:.8rem;">
+        <i class="bi bi-infinity" style="color:#7c3aed;"></i> Este insumo es de <b>consumo libre</b>: se puede cobrar en las mecánicas pero no baja al usarlo.
+        Cada compra suma al stock y a su valor. <b>Cuando se acabe, ajústalo a 0</b> aquí abajo.
+      </div></div>
+      {% endif %}
       <div class="pq-card" style="margin-bottom:16px;">
         <div class="pq-card-header"><i class="bi bi-clipboard-check" style="color:#b45309;"></i><span class="pq-card-title">Ajustar por conteo</span></div>
         <div class="pq-card-body">
@@ -108,12 +111,6 @@
           </form>
         </div>
       </div>
-      {% else %}
-      <div class="pq-card" style="margin-bottom:16px;"><div class="pq-card-body pq-kpi-sub" style="font-size:.8rem;">
-        <i class="bi bi-infinity" style="color:#7c3aed;"></i> Este insumo es de <b>consumo libre</b>: puedes cobrarlo en las mecánicas pero no baja del stock.
-        Lo que compras se cuenta como gasto del mes en el Panorama.
-      </div></div>
-      {% endif %}
       {% if ins.notas %}<div class="pq-card"><div class="pq-card-body" style="font-size:.82rem;white-space:pre-line;">{{ ins.notas }}</div></div>{% endif %}
     </div>
   </div>

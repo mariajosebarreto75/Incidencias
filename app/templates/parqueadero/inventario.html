@@ -26,7 +26,12 @@
     <div class="pq-kpi">
       <div class="pq-kpi-label">Valor del inventario</div>
       <div class="pq-kpi-value sm">{{ cop(kpi.valor) }}</div>
-      <div class="pq-kpi-sub">Stock × costo promedio</div>
+      <div class="pq-kpi-sub">Se descuentan {{ cop(kpi.valor_desc) }} · consumo libre {{ cop(kpi.valor_libre) }}</div>
+    </div>
+    <div class="pq-kpi">
+      <div class="pq-kpi-label">Total comprado</div>
+      <div class="pq-kpi-value sm">{{ cop(kpi.total_comprado) }}</div>
+      <div class="pq-kpi-sub">Todas las compras registradas</div>
     </div>
     <div class="pq-kpi">
       <div class="pq-kpi-label">Insumos activos</div>
@@ -76,10 +81,9 @@
           </td>
           <td>{{ i.area_label }}</td>
           <td class="iv-num">
-            {% if i.descontable %}
-              <b style="{% if i.stock|float < 0 %}color:#b91c1c;{% elif i.bajo_minimo %}color:#b45309;{% endif %}">{{ '%g' % (i.stock|float) }}</b> {{ i.unidad }}
-              {% if i.bajo_minimo %}<div><span class="badge badge-danger" style="font-size:.64rem;">Reponer · mín {{ '%g' % (i.stock_minimo|float) }}</span></div>{% endif %}
-            {% else %}<span class="pq-kpi-sub">No se descuenta</span>{% endif %}
+            <b style="{% if i.stock|float < 0 %}color:#b91c1c;{% elif i.bajo_minimo %}color:#b45309;{% endif %}">{{ '%g' % (i.stock|float) }}</b> {{ i.unidad }}
+            {% if not i.descontable %}<div class="pq-kpi-sub">no baja al usarlo</div>{% endif %}
+            {% if i.bajo_minimo %}<div><span class="badge badge-danger" style="font-size:.64rem;">Reponer · mín {{ '%g' % (i.stock_minimo|float) }}</span></div>{% endif %}
           </td>
           <td class="iv-num">{{ cop(i.costo_promedio) }}</td>
           <td class="iv-num">{{ cop(i.precio_venta) if i.precio_venta|float else '—' }}{% if not i.descontable and i.precio_venta|float %}<div class="pq-kpi-sub">por uso</div>{% endif %}</td>
@@ -88,7 +92,7 @@
           <td class="iv-num">
             {% if i.margen is not none %}<b>{{ i.margen }}%</b>{% if i.markup is not none %}<div class="pq-kpi-sub">{{ i.markup }}% sobre costo</div>{% endif %}{% else %}—{% endif %}
           </td>
-          <td class="iv-num">{{ cop(i.valor_stock) if i.descontable else '—' }}</td>
+          <td class="iv-num">{{ cop(i.valor_stock) }}</td>
           <td style="white-space:nowrap;">
             <a href="{{ url_for('parq_inventario.nueva_compra', insumo=i.id) }}" class="btn btn-sm btn-primary" title="Registrar compra"><i class="bi bi-cart-plus"></i></a>
             <a href="{{ url_for('parq_inventario.ver_insumo', iid=i.id) }}" class="btn btn-sm btn-secondary" title="Movimientos y ajuste"><i class="bi bi-clock-history"></i></a>

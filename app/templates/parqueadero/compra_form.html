@@ -112,7 +112,7 @@ function calcular() {
     const precio = pv || i.precio;
     let html = i.descontable
       ? `Hay ${fmtN(i.stock)} ${i.unidad} a ${cop(i.costo)} c/u`
-      : `<i class="bi bi-infinity"></i> Consumo libre: se suma como gasto, no como stock`;
+      : `<i class="bi bi-infinity"></i> Consumo libre: hay ${fmtN(i.stock)} ${i.unidad}; suma al stock y a su valor, pero no baja al usarlo`;
     if (cant && tot) {
       html += ` · esta compra sale a <b>${cop(unit)}</b> por ${i.unidad}`;
       if (i.descontable) {
