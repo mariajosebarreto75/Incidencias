@@ -1,0 +1,75 @@
+{% extends "parqueadero/base.html" %}
+{% block title %}Configuración de facturación{% endblock %}
+
+{% block content %}
+<div class="pq-page-header">
+  <div class="pq-page-title"><i class="bi bi-sliders"></i> Configuración de facturación</div>
+  <div class="pq-page-sub">Datos del parqueadero que salen en la factura, numeración y reparto con el socio</div>
+</div>
+
+<div class="pq-content" style="max-width:860px;">
+  <form method="post">
+    <div class="pq-card" style="margin-bottom:16px;">
+      <div class="pq-card-header"><i class="bi bi-shop" style="color:var(--cyan);"></i><span class="pq-card-title">Datos del negocio</span></div>
+      <div class="pq-card-body">
+        <div class="form-group"><label class="form-label">Nombre del parqueadero / razón social *</label>
+          <input name="nombre_negocio" class="form-control" required value="{{ cfg.nombre_negocio or '' }}"></div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;">
+          <div class="form-group"><label class="form-label">NIT / Cédula</label>
+            <input name="nit" class="form-control" value="{{ cfg.nit or '' }}" placeholder="900.123.456-7"></div>
+          <div class="form-group"><label class="form-label">Teléfono</label>
+            <input name="telefono" class="form-control" value="{{ cfg.telefono or '' }}"></div>
+          <div class="form-group"><label class="form-label">Dirección</label>
+            <input name="direccion" class="form-control" value="{{ cfg.direccion or '' }}"></div>
+          <div class="form-group"><label class="form-label">Ciudad</label>
+            <input name="ciudad" class="form-control" value="{{ cfg.ciudad or '' }}"></div>
+          <div class="form-group"><label class="form-label">Correo</label>
+            <input name="correo" type="email" class="form-control" value="{{ cfg.correo or '' }}"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="pq-card" style="margin-bottom:16px;">
+      <div class="pq-card-header"><i class="bi bi-123" style="color:var(--cyan);"></i><span class="pq-card-title">Documento y numeración</span></div>
+      <div class="pq-card-body">
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;">
+          <div class="form-group"><label class="form-label">Título del documento</label>
+            <input name="titulo_documento" class="form-control" value="{{ cfg.titulo_documento or 'Factura de venta' }}"
+                   placeholder="Factura de venta / Cuenta de cobro / Recibo"></div>
+          <div class="form-group"><label class="form-label">Prefijo</label>
+            <input name="prefijo" class="form-control" value="{{ cfg.prefijo or '' }}" maxlength="10" style="text-transform:uppercase;"></div>
+          <div class="form-group"><label class="form-label">Siguiente número</label>
+            <input name="siguiente_consecutivo" type="number" min="1" class="form-control" value="{{ cfg.siguiente_consecutivo }}"></div>
+        </div>
+        <div class="pq-kpi-sub" style="margin-bottom:12px;">
+          La próxima saldrá como <b>{{ cfg.prefijo ~ '-' if cfg.prefijo }}{{ '%05d'|format(cfg.siguiente_consecutivo) }}</b>.
+          {% if ultima %}La última emitida fue la {{ ultima.numero }}.{% endif %}
+        </div>
+        <div class="form-group"><label class="form-label">Nota legal (resolución, régimen, condiciones)</label>
+          <textarea name="nota_legal" class="form-control" rows="3"
+                    placeholder="Ej. No responsable de IVA. Resolución de facturación N.º …">{{ cfg.nota_legal or '' }}</textarea></div>
+        <div class="form-group" style="margin:0;"><label class="form-label">Pie de página</label>
+          <textarea name="pie_pagina" class="form-control" rows="2" placeholder="Ej. ¡Gracias por su preferencia!">{{ cfg.pie_pagina or '' }}</textarea></div>
+      </div>
+    </div>
+
+    <div class="pq-card" style="margin-bottom:16px;">
+      <div class="pq-card-header"><i class="bi bi-pie-chart-fill" style="color:#7c3aed;"></i><span class="pq-card-title">Reparto de la mano de obra</span></div>
+      <div class="pq-card-body">
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;">
+          <div class="form-group"><label class="form-label">Mi porcentaje (%)</label>
+            <input name="pct_propio" type="number" min="0" max="100" step="1" class="form-control" value="{{ cfg.pct_propio|int }}"></div>
+          <div class="form-group"><label class="form-label">Nombre del socio</label>
+            <input name="nombre_socio" class="form-control" value="{{ cfg.nombre_socio or 'Socio' }}"></div>
+        </div>
+        <div class="pq-kpi-sub">
+          Solo aplica a los servicios con la casilla "Aplica reparto" marcada. Cada servicio guarda el porcentaje
+          con el que se registró, así que un cambio aquí no altera los servicios anteriores.
+        </div>
+      </div>
+    </div>
+
+    <button class="btn btn-primary" style="padding:10px 22px;"><i class="bi bi-check-circle"></i> Guardar configuración</button>
+  </form>
+</div>
+{% endblock %}

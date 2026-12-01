@@ -1,0 +1,256 @@
+{% extends "parqueadero/base.html" %}
+{% block title %}{{ 'Editar' if s.id else 'Nueva' }} {{ 'mecánica' if s.tipo == 'mecanica' else 'lavada' }}{% endblock %}
+
+{% block extra_head %}
+<style>
+.sf-grid{display:grid;grid-template-columns:1fr 340px;gap:20px;align-items:start;}
+.sf-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;}
+.sf-mat{display:grid;grid-template-columns:1fr 80px 130px 110px 34px;gap:6px;align-items:center;margin-bottom:6px;}
+.sf-mat-head{font-size:.68rem;font-weight:700;color:var(--text-muted);text-transform:uppercase;}
+.sf-tot{display:flex;justify-content:space-between;padding:7px 0;border-bottom:1px dashed var(--border);font-size:.84rem;}
+.sf-tot b{font-variant-numeric:tabular-nums;}
+.sf-tot.big{font-size:1.05rem;border-bottom:none;padding-top:10px;}
+.sf-check{display:flex;align-items:flex-start;gap:10px;padding:12px;border:1.5px solid var(--border);border-radius:10px;cursor:pointer;}
+.sf-check.on{border-color:#7c3aed;background:#f5f3ff;}
+.sf-check input{width:18px;height:18px;margin-top:2px;}
+.sf-tipo{display:flex;gap:8px;margin-bottom:14px;}
+.sf-tipo a{flex:1;text-align:center;padding:9px;border:1.5px solid var(--border);border-radius:10px;font-weight:700;font-size:.85rem;color:var(--text-sub);}
+.sf-tipo a.on{border-color:var(--cyan);background:var(--cyan-light);color:var(--cyan);}
+@media(max-width:900px){.sf-grid{grid-template-columns:1fr;}.sf-mat{grid-template-columns:1fr 60px 100px 34px;}.sf-mat .sf-mat-total{display:none;}}
+</style>
+{% endblock %}
+
+{% block content %}
+{% set es_mec = s.tipo == 'mecanica' %}
+<div class="pq-page-header">
+  <div class="pq-page-title">
+    <i class="bi {{ 'bi-wrench-adjustable' if es_mec else 'bi-droplet-fill' }}"></i>
+    {{ 'Editar' if s.id else 'Registrar' }} {{ 'mecánica' if es_mec else 'lavada' }}
+  </div>
+  <div class="pq-page-sub">
+    {% if es_mec %}Mano de obra con reparto {{ cfg.pct_propio|int }}/{{ 100 - cfg.pct_propio|int }} opcional · los materiales son 100% tuyos
+    {% else %}Valor de la lavada con reparto {{ cfg.pct_propio|int }}/{{ 100 - cfg.pct_propio|int }} opcional{% endif %}
+  </div>
+</div>
+
+<div class="pq-content">
+  <form method="post" id="sfForm" autocomplete="off">
+    <input type="hidden" name="tipo" value="{{ s.tipo }}">
+    <div class="sf-grid">
+
+      <div>
+        {% if not s.id %}
+        <div class="sf-tipo">
+          <a href="{{ url_for('parq_servicios.nuevo_servicio', tipo='lavada') }}" class="{{ '' if es_mec else 'on' }}"><i class="bi bi-droplet-fill"></i> Lavada</a>
+          <a href="{{ url_for('parq_servicios.nuevo_servicio', tipo='mecanica') }}" class="{{ 'on' if es_mec else '' }}"><i class="bi bi-wrench-adjustable"></i> Mecánica</a>
+        </div>
+        {% endif %}
+
+        <div class="pq-card" style="margin-bottom:16px;">
+          <div class="pq-card-header"><i class="bi bi-car-front-fill" style="color:var(--cyan);"></i><span class="pq-card-title">Vehículo y cliente</span></div>
+          <div class="pq-card-body">
+            <div class="sf-row">
+              <div class="form-group"><label class="form-label">Fecha *</label>
+                <input type="date" name="fecha" class="form-control" required value="{{ (s.fecha or hoy).isoformat() }}"></div>
+              <div class="form-group"><label class="form-label">Placa *</label>
+                <input name="placa" id="sfPlaca" class="form-control" required list="sfPlacas" value="{{ s.placa or '' }}"
+                       style="text-transform:uppercase;font-family:monospace;font-weight:700;" placeholder="ABC123">
+                <datalist id="sfPlacas">{% for p, c in clientes.items() %}<option value="{{ p }}">{{ c.nombre }}</option>{% endfor %}</datalist>
+              </div>
+              {% if es_mec %}
+              <div class="form-group"><label class="form-label">Kilometraje</label>
+                <input name="kilometraje" class="form-control" inputmode="numeric" value="{{ s.kilometraje or '' }}" placeholder="Ej. 85.400"></div>
+              {% endif %}
+            </div>
+            <div class="sf-row">
+              <div class="form-group"><label class="form-label">Cliente</label>
+                <input name="cliente_nombre" id="sfNombre" class="form-control" value="{{ s.cliente_nombre or '' }}" placeholder="Nombre"></div>
+              <div class="form-group"><label class="form-label">Teléfono</label>
+                <input name="cliente_telefono" id="sfTel" class="form-control" value="{{ s.cliente_telefono or '' }}"></div>
+            </div>
+            <div class="form-group" style="margin-bottom:0;">
+              <label class="form-label">{{ 'Trabajo realizado' if es_mec else 'Tipo de lavada' }}</label>
+              <input name="descripcion" class="form-control" value="{{ s.descripcion or '' }}"
+                     placeholder="{{ 'Ej. Cambio de aceite y filtros, revisión de frenos' if es_mec else 'Ej. Lavada general, lavada de motor, polichada' }}">
+            </div>
+          </div>
+        </div>
+
+        <div class="pq-card" style="margin-bottom:16px;">
+          <div class="pq-card-header"><i class="bi bi-cash-stack" style="color:#15803d;"></i>
+            <span class="pq-card-title">{{ 'Mano de obra' if es_mec else 'Valor de la lavada' }}</span></div>
+          <div class="pq-card-body">
+            <div class="form-group">
+              <label class="form-label">Valor {{ 'mano de obra' if es_mec else 'del servicio' }} *</label>
+              <input name="valor_mano_obra" id="sfMO" class="form-control" inputmode="numeric"
+                     value="{{ '{:,.0f}'.format(s.valor_mano_obra|float).replace(',', '.') if s.valor_mano_obra else '' }}"
+                     placeholder="Ej. 35.000" style="font-size:1.1rem;font-weight:700;max-width:240px;">
+            </div>
+            <label class="sf-check {{ 'on' if s.aplica_reparto }}" id="sfRepLabel">
+              <input type="checkbox" name="aplica_reparto" id="sfRep" value="1" {{ 'checked' if s.aplica_reparto }}>
+              <div>
+                <div style="font-weight:700;font-size:.86rem;">Aplica reparto {{ (s.pct_propio or cfg.pct_propio)|int }}% / {{ 100 - (s.pct_propio or cfg.pct_propio)|int }}% con {{ cfg.nombre_socio }}</div>
+                <div class="pq-kpi-sub">Tú te quedas con el {{ (s.pct_propio or cfg.pct_propio)|int }}% de la {{ 'mano de obra' if es_mec else 'lavada' }} y {{ cfg.nombre_socio }} con el {{ 100 - (s.pct_propio or cfg.pct_propio)|int }}%.
+                  Desmárcalo si el servicio es 100% tuyo.{% if es_mec %} Los materiales nunca entran al reparto.{% endif %}</div>
+              </div>
+            </label>
+          </div>
+        </div>
+
+        {% if es_mec %}
+        <div class="pq-card" style="margin-bottom:16px;">
+          <div class="pq-card-header"><i class="bi bi-box-seam" style="color:#0891b2;"></i>
+            <span class="pq-card-title">Implementos / materiales utilizados</span>
+            <span class="badge badge-info" style="margin-left:auto;">100% tuyos</span></div>
+          <div class="pq-card-body">
+            <div class="sf-mat sf-mat-head"><span>Descripción</span><span>Cant.</span><span>Valor unitario</span><span class="sf-mat-total">Total</span><span></span></div>
+            <div id="sfMats">
+              {% for m in s.materiales %}
+              <div class="sf-mat">
+                <input name="mat_desc" class="form-control" value="{{ m.descripcion }}">
+                <input name="mat_cant" class="form-control" inputmode="decimal" value="{{ m.cantidad|float|round(2) }}">
+                <input name="mat_valor" class="form-control" inputmode="numeric" value="{{ '{:,.0f}'.format(m.valor_unitario|float).replace(',', '.') }}">
+                <b class="sf-mat-total" style="font-size:.82rem;"></b>
+                <button type="button" class="btn btn-sm btn-danger" data-quitar><i class="bi bi-x-lg"></i></button>
+              </div>
+              {% endfor %}
+            </div>
+            <button type="button" class="btn btn-secondary btn-sm" id="sfAddMat"><i class="bi bi-plus-lg"></i> Agregar material</button>
+          </div>
+        </div>
+        {% endif %}
+
+        <div class="pq-card">
+          <div class="pq-card-body">
+            <div class="form-group" style="margin:0;"><label class="form-label">Observaciones</label>
+              <textarea name="observaciones" class="form-control" rows="2">{{ s.observaciones or '' }}</textarea></div>
+          </div>
+        </div>
+      </div>
+
+      {# ── Resumen y pago ── #}
+      <div style="position:sticky;top:72px;">
+        <div class="pq-card" style="margin-bottom:16px;">
+          <div class="pq-card-header"><i class="bi bi-calculator" style="color:var(--cyan);"></i><span class="pq-card-title">Resumen</span></div>
+          <div class="pq-card-body">
+            <div class="sf-tot"><span>{{ 'Mano de obra' if es_mec else 'Lavada' }}</span><b id="tMO">$0</b></div>
+            {% if es_mec %}<div class="sf-tot"><span>Materiales</span><b id="tMat">$0</b></div>{% endif %}
+            <div class="sf-tot big"><span><b>Total a cobrar</b></span><b id="tTot" style="color:var(--teal-dark);">$0</b></div>
+            <div style="margin-top:12px;padding-top:10px;border-top:2px solid var(--border);">
+              <div class="sf-tot"><span style="color:#15803d;">Mi parte</span><b id="tMia" style="color:#15803d;">$0</b></div>
+              <div class="sf-tot"><span style="color:#7c3aed;">{{ cfg.nombre_socio }}</span><b id="tSocio" style="color:#7c3aed;">$0</b></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="pq-card" style="margin-bottom:16px;">
+          <div class="pq-card-body">
+            <label style="display:flex;align-items:center;gap:8px;font-weight:700;font-size:.86rem;cursor:pointer;">
+              <input type="checkbox" name="pagado" id="sfPagado" value="1" {{ 'checked' if s.pagado }} style="width:18px;height:18px;">
+              Ya está pagado
+            </label>
+            <div id="sfPago" style="margin-top:12px;{{ '' if s.pagado else 'display:none;' }}">
+              <div class="form-group"><label class="form-label">Fecha de pago</label>
+                <input type="date" name="fecha_pago" class="form-control" value="{{ (s.fecha_pago or s.fecha or hoy).isoformat() }}"></div>
+              <div class="form-group"><label class="form-label">Medio</label>
+                <select name="medio_pago" class="form-control form-select">
+                  <option value="efectivo" {{ 'selected' if s.medio_pago != 'transferencia' }}>Efectivo</option>
+                  <option value="transferencia" {{ 'selected' if s.medio_pago == 'transferencia' }}>Transferencia</option>
+                </select></div>
+              <div class="form-group" style="margin:0;"><label class="form-label">Entidad (si es transferencia)</label>
+                <input name="entidad_pago" class="form-control" value="{{ s.entidad_pago or '' }}" placeholder="Nequi, Daviplata, banco…"></div>
+            </div>
+          </div>
+        </div>
+
+        <div style="display:flex;flex-direction:column;gap:8px;">
+          <button type="submit" class="btn btn-primary" style="justify-content:center;padding:11px;"><i class="bi bi-check-circle"></i> Guardar</button>
+          {% if not s.id %}
+          <button type="submit" name="otro" value="1" class="btn btn-secondary" style="justify-content:center;">Guardar y registrar otra</button>
+          {% endif %}
+          <a href="{{ url_for('parq_servicios.servicios', tipo=s.tipo) }}" class="btn btn-secondary" style="justify-content:center;">Cancelar</a>
+        </div>
+      </div>
+    </div>
+  </form>
+</div>
+
+<template id="sfMatTpl">
+  <div class="sf-mat">
+    <input name="mat_desc" class="form-control" placeholder="Ej. Aceite 20W50 galón">
+    <input name="mat_cant" class="form-control" inputmode="decimal" value="1">
+    <input name="mat_valor" class="form-control" inputmode="numeric" placeholder="0">
+    <b class="sf-mat-total" style="font-size:.82rem;"></b>
+    <button type="button" class="btn btn-sm btn-danger" data-quitar><i class="bi bi-x-lg"></i></button>
+  </div>
+</template>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+const PCT = {{ (s.pct_propio or cfg.pct_propio)|float }};
+const URL_CLIENTE = "{{ url_for('parq_servicios.api_cliente_por_placa') }}";
+const $ = id => document.getElementById(id);
+
+// Mismo criterio que el servidor: '35.000' → 35000, '35000,5' → 35000.5
+function num(v) {
+  let s = String(v || "").replace(/[^\d,.]/g, "");
+  if (!s) return 0;
+  if (/^\d{1,3}([.,]\d{3})+$/.test(s)) return +s.replace(/[.,]/g, "");
+  const m = s.match(/^(\d{1,3}(?:\.\d{3})+|\d+),(\d{1,2})$/);
+  if (m) return +(m[1].replace(/\./g, "") + "." + m[2]);
+  return +s || 0;
+}
+const cop = v => "$" + Math.round(v).toLocaleString("es-CO");
+
+function recalcular() {
+  const mo = num($("sfMO").value);
+  let mat = 0;
+  document.querySelectorAll("#sfMats .sf-mat").forEach(r => {
+    const [d, c, v] = r.querySelectorAll("input");
+    const t = (num(c.value) || 0) * num(v.value);
+    mat += t;
+    const b = r.querySelector(".sf-mat-total");
+    if (b) b.textContent = t ? cop(t) : "";
+  });
+  const rep = $("sfRep").checked;
+  const socio = rep ? mo * (100 - PCT) / 100 : 0;
+  $("tMO").textContent = cop(mo);
+  if ($("tMat")) $("tMat").textContent = cop(mat);
+  $("tTot").textContent = cop(mo + mat);
+  $("tMia").textContent = cop(mo - socio + mat);
+  $("tSocio").textContent = cop(socio);
+  $("sfRepLabel").classList.toggle("on", rep);
+}
+
+document.getElementById("sfForm").addEventListener("input", recalcular);
+$("sfRep").addEventListener("change", recalcular);
+$("sfPagado").addEventListener("change", e => { $("sfPago").style.display = e.target.checked ? "" : "none"; });
+
+if ($("sfAddMat")) {
+  $("sfAddMat").addEventListener("click", () => {
+    $("sfMats").appendChild($("sfMatTpl").content.cloneNode(true));
+    const filas = $("sfMats").querySelectorAll(".sf-mat");
+    filas[filas.length - 1].querySelector("input").focus();
+  });
+  $("sfMats").addEventListener("click", e => {
+    if (e.target.closest("[data-quitar]")) { e.target.closest(".sf-mat").remove(); recalcular(); }
+  });
+  if (!$("sfMats").children.length) $("sfAddMat").click();
+}
+
+// Autocompletar cliente por placa
+$("sfPlaca").addEventListener("change", async () => {
+  const placa = $("sfPlaca").value.trim();
+  if (!placa) return;
+  try {
+    const r = await fetch(URL_CLIENTE + "?placa=" + encodeURIComponent(placa));
+    const d = await r.json();
+    if (d.nombre && !$("sfNombre").value) $("sfNombre").value = d.nombre;
+    if (d.telefono && !$("sfTel").value) $("sfTel").value = d.telefono;
+  } catch (e) {}
+});
+
+recalcular();
+</script>
+{% endblock %}

@@ -1,0 +1,187 @@
+{% extends "parqueadero/base.html" %}
+{% block title %}{{ tipos.get(tipo, 'Servicios') }}{% endblock %}
+
+{% block extra_head %}
+<style>
+.sv-split{display:flex;height:10px;border-radius:6px;overflow:hidden;background:var(--surface-2);margin-top:8px;}
+.sv-split span{display:block;height:100%;}
+.sv-legend{display:flex;gap:14px;flex-wrap:wrap;font-size:.72rem;color:var(--text-sub);margin-top:6px;}
+.sv-legend i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:4px;vertical-align:middle;}
+.sv-tipo{display:inline-flex;align-items:center;gap:4px;font-size:.72rem;font-weight:700;}
+.sv-pay-form{display:none;margin-top:6px;gap:4px;flex-wrap:wrap;}
+.sv-pay-form.open{display:flex;}
+.sv-pay-form .form-control{width:auto;padding:4px 6px;font-size:.75rem;}
+.pq-kpi-value.sm{font-size:1.15rem;}
+</style>
+{% endblock %}
+
+{% block content %}
+{% set titulo = tipos.get(tipo, 'Lavadas y mecánica') %}
+<div class="pq-page-header">
+  <div class="pq-page-title">
+    <i class="bi {% if tipo == 'lavada' %}bi-droplet-fill{% elif tipo == 'mecanica' %}bi-wrench-adjustable{% else %}bi-tools{% endif %}"></i>
+    {{ titulo }}
+  </div>
+  <div class="pq-page-sub">Registro de servicios, reparto de mano de obra {{ cfg.pct_propio|int }}/{{ 100 - cfg.pct_propio|int }} con {{ cfg.nombre_socio }} y estado de pago</div>
+  <div class="pq-page-actions">
+    <a href="{{ url_for('parq_servicios.nuevo_servicio', tipo='lavada') }}" class="btn btn-primary"><i class="bi bi-droplet"></i> Nueva lavada</a>
+    <a href="{{ url_for('parq_servicios.nuevo_servicio', tipo='mecanica') }}" class="btn btn-primary"><i class="bi bi-wrench"></i> Nueva mecánica</a>
+    <a href="{{ url_for('parq_servicios.nueva_factura') }}" class="btn btn-secondary" style="color:#fff;border-color:rgba(255,255,255,.3);background:rgba(255,255,255,.1);"><i class="bi bi-receipt"></i> Facturar</a>
+    <a href="{{ url_for('parq_servicios.exportar_servicios', mes=mes_param) }}" class="btn btn-secondary" style="color:#fff;border-color:rgba(255,255,255,.3);background:rgba(255,255,255,.1);"><i class="bi bi-file-earmark-excel"></i> Excel del mes</a>
+  </div>
+</div>
+
+<div class="pq-content">
+
+  <form method="get" class="pq-filters">
+    <input type="month" name="mes" value="{{ mes_param }}" class="form-control" style="min-width:150px;">
+    <select name="tipo" class="form-control form-select">
+      <option value="">Lavadas y mecánica</option>
+      <option value="lavada" {% if tipo == 'lavada' %}selected{% endif %}>Solo lavadas</option>
+      <option value="mecanica" {% if tipo == 'mecanica' %}selected{% endif %}>Solo mecánica</option>
+    </select>
+    <select name="estado" class="form-control form-select">
+      <option value="">Todos los estados</option>
+      <option value="pendiente" {% if estado == 'pendiente' %}selected{% endif %}>Pendientes de pago</option>
+      <option value="pagado" {% if estado == 'pagado' %}selected{% endif %}>Pagados</option>
+      <option value="sin_factura" {% if estado == 'sin_factura' %}selected{% endif %}>Sin facturar</option>
+    </select>
+    <input type="search" name="q" value="{{ q }}" class="form-control" placeholder="Placa">
+    <button class="btn btn-secondary"><i class="bi bi-funnel"></i> Filtrar</button>
+  </form>
+
+  {# ── Resumen ── #}
+  <div class="pq-kpi-row">
+    <div class="pq-kpi">
+      <div class="pq-kpi-label">Total servicios</div>
+      <div class="pq-kpi-value sm">{{ cop(res.total) }}</div>
+      <div class="pq-kpi-sub">{{ res.cantidad }} servicio(s) · {{ res.lavadas }} lavadas · {{ res.mecanica }} mecánica</div>
+    </div>
+    <div class="pq-kpi">
+      <div class="pq-kpi-label">Mi parte</div>
+      <div class="pq-kpi-value sm" style="color:#15803d;">{{ cop(res.propio) }}</div>
+      <div class="pq-kpi-sub">Mano de obra propia + materiales</div>
+    </div>
+    <div class="pq-kpi">
+      <div class="pq-kpi-label">Parte {{ cfg.nombre_socio }}</div>
+      <div class="pq-kpi-value sm" style="color:#7c3aed;">{{ cop(res.socio) }}</div>
+      <div class="pq-kpi-sub">De lo ya cobrado: {{ cop(res.socio_cobrado) }}</div>
+    </div>
+    <div class="pq-kpi">
+      <div class="pq-kpi-label">Materiales</div>
+      <div class="pq-kpi-value sm">{{ cop(res.materiales) }}</div>
+      <div class="pq-kpi-sub">100% propios, sin reparto</div>
+    </div>
+    <div class="pq-kpi">
+      <div class="pq-kpi-label">Cobrado / pendiente</div>
+      <div class="pq-kpi-value sm">{{ cop(res.cobrado) }}</div>
+      <div class="pq-kpi-sub" style="{% if res.pendiente %}color:#b91c1c;font-weight:700;{% endif %}">Pendiente: {{ cop(res.pendiente) }}</div>
+    </div>
+  </div>
+  {% if res.total %}
+  <div class="pq-card" style="margin-bottom:16px;">
+    <div class="pq-card-body" style="padding:12px 18px;">
+      <div style="font-size:.78rem;font-weight:700;color:var(--text-sub);">Distribución del total del mes</div>
+      <div class="sv-split">
+        <span style="width:{{ (res.propio - res.materiales) / res.total * 100 }}%;background:#16a34a;" title="Mi mano de obra"></span>
+        <span style="width:{{ res.materiales / res.total * 100 }}%;background:#0891b2;" title="Materiales"></span>
+        <span style="width:{{ res.socio / res.total * 100 }}%;background:#7c3aed;" title="{{ cfg.nombre_socio }}"></span>
+      </div>
+      <div class="sv-legend">
+        <span><i style="background:#16a34a"></i>Mi mano de obra {{ cop(res.propio - res.materiales) }}</span>
+        <span><i style="background:#0891b2"></i>Materiales {{ cop(res.materiales) }}</span>
+        <span><i style="background:#7c3aed"></i>{{ cfg.nombre_socio }} {{ cop(res.socio) }}</span>
+      </div>
+    </div>
+  </div>
+  {% endif %}
+
+  {# ── Tabla ── #}
+  <div class="pq-card">
+    <div class="pq-table-wrap">
+      <table class="pq-table">
+        <thead><tr>
+          <th>Fecha</th><th>Servicio</th><th>Placa / cliente</th><th>Detalle</th>
+          <th style="text-align:right;">Mano de obra</th><th style="text-align:right;">Materiales</th>
+          <th style="text-align:right;">Total</th><th>Reparto</th><th>Pago</th><th>Factura</th><th></th>
+        </tr></thead>
+        <tbody>
+        {% for s in lista %}
+        <tr>
+          <td style="white-space:nowrap;">{{ s.fecha.strftime('%d/%m/%Y') }}</td>
+          <td>
+            {% if s.tipo == 'lavada' %}<span class="sv-tipo" style="color:#0891b2;"><i class="bi bi-droplet-fill"></i> Lavada</span>
+            {% else %}<span class="sv-tipo" style="color:#b45309;"><i class="bi bi-wrench-adjustable"></i> Mecánica</span>{% endif %}
+          </td>
+          <td>
+            <div style="font-family:monospace;font-weight:700;">{{ s.placa }}</div>
+            <div class="pq-kpi-sub">{{ s.cliente_nombre or '—' }}</div>
+          </td>
+          <td style="max-width:240px;font-size:.78rem;">
+            {{ s.descripcion or '' }}
+            {% if s.kilometraje %}<div class="pq-kpi-sub"><i class="bi bi-speedometer"></i> {{ '{:,}'.format(s.kilometraje).replace(',', '.') }} km</div>{% endif %}
+            {% if s.materiales %}<div class="pq-kpi-sub" title="{% for m in s.materiales %}{{ m.descripcion }} x{{ m.cantidad|float|round(2) }}{% if not loop.last %}, {% endif %}{% endfor %}">
+              <i class="bi bi-box-seam"></i> {{ s.materiales|length }} material(es)</div>{% endif %}
+          </td>
+          <td style="text-align:right;">{{ cop(s.valor_mano_obra) }}</td>
+          <td style="text-align:right;">{{ cop(s.valor_materiales) if s.valor_materiales else '—' }}</td>
+          <td style="text-align:right;font-weight:800;">{{ cop(s.total) }}</td>
+          <td style="font-size:.74rem;white-space:nowrap;">
+            {% if s.aplica_reparto %}
+              <span class="badge badge-info">{{ s.pct_propio|int }}/{{ 100 - s.pct_propio|int }}</span>
+              <div class="pq-kpi-sub">Mía {{ cop(s.parte_propia_mano_obra) }}</div>
+              <div class="pq-kpi-sub" style="color:#7c3aed;">{{ cfg.nombre_socio }} {{ cop(s.parte_socio) }}</div>
+            {% else %}<span class="badge" style="background:#f1f5f9;color:#475569;">100% mío</span>{% endif %}
+          </td>
+          <td style="min-width:120px;">
+            {% if s.pagado %}
+              <span class="badge badge-success"><i class="bi bi-check-circle-fill"></i> Pagado</span>
+              <div class="pq-kpi-sub">{{ s.fecha_pago.strftime('%d/%m') if s.fecha_pago }} · {{ s.medio_pago or '' }}{% if s.entidad_pago %} ({{ s.entidad_pago }}){% endif %}</div>
+              <form method="post" action="{{ url_for('parq_servicios.marcar_pago', sid=s.id) }}" style="margin-top:3px;"
+                    onsubmit="return confirm('¿Marcar como NO pagado?')">
+                <input type="hidden" name="accion" value="quitar">
+                <button class="btn btn-sm btn-secondary" style="padding:1px 6px;font-size:.68rem;">Deshacer</button>
+              </form>
+            {% else %}
+              <span class="badge badge-danger">Pendiente</span>
+              <button type="button" class="btn btn-sm btn-primary" style="padding:2px 8px;font-size:.7rem;margin-top:3px;"
+                      onclick="this.nextElementSibling.classList.toggle('open')">Registrar pago</button>
+              <form method="post" action="{{ url_for('parq_servicios.marcar_pago', sid=s.id) }}" class="sv-pay-form">
+                <input type="date" name="fecha_pago" value="{{ hoy.isoformat() }}" class="form-control">
+                <select name="medio_pago" class="form-control form-select">
+                  <option value="efectivo">Efectivo</option><option value="transferencia">Transferencia</option>
+                </select>
+                <input name="entidad_pago" class="form-control" placeholder="Entidad" style="width:90px;">
+                <button class="btn btn-sm btn-primary">OK</button>
+              </form>
+            {% endif %}
+          </td>
+          <td style="white-space:nowrap;">
+            {% if s.factura and s.factura.estado == 'emitida' %}
+              <a href="{{ url_for('parq_servicios.ver_factura', fid=s.factura_id) }}" class="badge badge-info">{{ s.factura.numero }}</a>
+            {% else %}
+              <a href="{{ url_for('parq_servicios.nueva_factura', ids=s.id) }}" class="btn btn-sm btn-secondary" style="font-size:.7rem;">Facturar</a>
+            {% endif %}
+          </td>
+          <td style="white-space:nowrap;">
+            <a href="{{ url_for('parq_servicios.editar_servicio', sid=s.id) }}" class="btn btn-sm btn-secondary" title="Editar"><i class="bi bi-pencil"></i></a>
+            {% if current_user.tiene_permiso('parqueadero.eliminar') %}
+            <form method="post" action="{{ url_for('parq_servicios.eliminar_servicio', sid=s.id) }}" style="display:inline;"
+                  onsubmit="return confirm('¿Eliminar este servicio?')">
+              <button class="btn btn-sm btn-danger" title="Eliminar"><i class="bi bi-trash3"></i></button>
+            </form>
+            {% endif %}
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="11" style="text-align:center;color:var(--text-muted);padding:32px;">
+          Sin servicios en este período.
+          <a href="{{ url_for('parq_servicios.nuevo_servicio', tipo=tipo or 'lavada') }}" style="color:var(--cyan);font-weight:700;">Registrar uno</a>
+        </td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}

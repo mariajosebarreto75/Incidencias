@@ -33,6 +33,8 @@ from app.models.parq_tarifa  import ParqTarifa         # noqa: F401
 from app.models.parq_pago    import ParqPago           # noqa: F401
 from app.models.parq_salida  import ParqSalida         # noqa: F401
 from app.models.parq_cierre  import ParqCierre         # noqa: F401
+from app.models.parq_servicio import (ParqServicio, ParqServicioMaterial,  # noqa: F401
+                                      ParqFactura, ParqFacturaItem, ParqFacturaConfig)
 from app.models.disponibilidad import DispSede, DispDia, DispCarga, DispAlias  # noqa: F401
 from app.routes.auth import auth
 from app.routes.dashboard import dashboard
@@ -44,6 +46,7 @@ from app.routes.horas_extras import he_bp
 from app.routes.compromisos import compromisos_bp
 from app.routes.escalamiento import esc_bp
 from app.routes.parqueadero  import parq_bp
+from app.routes.parq_servicios import parq_serv_bp
 from app.routes.disponibilidad import disp_bp
 
 
@@ -353,6 +356,7 @@ def create_app():
     app.register_blueprint(compromisos_bp)
     app.register_blueprint(esc_bp)
     app.register_blueprint(parq_bp)
+    app.register_blueprint(parq_serv_bp)
     app.register_blueprint(disp_bp)
 
     # Seed tarifas por defecto (solo si la tabla está vacía)

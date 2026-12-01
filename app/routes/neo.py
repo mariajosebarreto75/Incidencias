@@ -384,6 +384,11 @@ def home_neo():
             {"label": "Salidas",    "icon": "bi-arrow-up-circle","url": url_for("parqueadero.salidas"),          "desc": "Gastos y egresos"},
             {"label": "Alertas",    "icon": "bi-bell-fill",      "url": url_for("parqueadero.alertas"),          "desc": "Vencidos y por vencer"},
         ]
+        if u.tiene_permiso("parqueadero.servicios"):
+            parq_items.append({"label": "Lavadas y mecánica", "icon": "bi-tools",
+                              "url": url_for("parq_servicios.servicios"), "desc": "Servicios, reparto 60/40 y pagos"})
+            parq_items.append({"label": "Facturas", "icon": "bi-receipt",
+                              "url": url_for("parq_servicios.facturas"), "desc": "Facturas de venta de servicios"})
         if u.tiene_permiso("parqueadero.reportes"):
             parq_items.append({"label": "Reportes", "icon": "bi-file-earmark-bar-graph",
                                 "url": url_for("parqueadero.reportes"), "desc": "Resumen mensual y exportar"})
@@ -1654,6 +1659,11 @@ def home_otros():
             {"label": "Salidas",    "icon": "bi-arrow-up-circle", "url": url_for("parqueadero.salidas"),    "desc": "Gastos y egresos"},
             {"label": "Alertas",    "icon": "bi-bell-fill",       "url": url_for("parqueadero.alertas"),    "desc": "Vencidos y por vencer"},
         ]
+        if u.tiene_permiso("parqueadero.servicios"):
+            parq_items_o.append({"label": "Lavadas y mecánica", "icon": "bi-tools",
+                              "url": url_for("parq_servicios.servicios"), "desc": "Servicios, reparto 60/40 y pagos"})
+            parq_items_o.append({"label": "Facturas", "icon": "bi-receipt",
+                              "url": url_for("parq_servicios.facturas"), "desc": "Facturas de venta de servicios"})
         if u.tiene_permiso("parqueadero.reportes"):
             parq_items_o.append({"label": "Reportes", "icon": "bi-file-earmark-bar-graph",
                                   "url": url_for("parqueadero.reportes"), "desc": "Resumen mensual y exportar"})

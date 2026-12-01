@@ -1,0 +1,45 @@
+{% extends "parqueadero/base.html" %}
+{% block title %}Facturas{% endblock %}
+
+{% block content %}
+<div class="pq-page-header">
+  <div class="pq-page-title"><i class="bi bi-receipt"></i> Facturas</div>
+  <div class="pq-page-sub">Facturado en el periodo (sin anuladas): <strong>{{ cop(total) }}</strong></div>
+  <div class="pq-page-actions">
+    <form method="get" style="display:flex;gap:8px;">
+      <input type="month" name="mes" value="{{ mes_param }}" class="form-control" onchange="this.form.submit()"
+             style="width:170px;background:rgba(255,255,255,.1);color:#fff;border-color:rgba(255,255,255,.2);">
+    </form>
+    <a href="{{ url_for('parq_servicios.nueva_factura') }}" class="btn btn-primary"><i class="bi bi-plus-lg"></i> Nueva factura</a>
+    <a href="{{ url_for('parq_servicios.config_factura') }}" class="btn btn-secondary" style="color:#fff;border-color:rgba(255,255,255,.3);background:rgba(255,255,255,.1);"><i class="bi bi-sliders"></i> Datos de la factura</a>
+  </div>
+</div>
+
+<div class="pq-content">
+  <div class="pq-card">
+    <div class="pq-table-wrap">
+      <table class="pq-table">
+        <thead><tr><th>Número</th><th>Fecha</th><th>Cliente</th><th>Placa</th><th style="text-align:center;">Renglones</th>
+          <th style="text-align:right;">Total</th><th>Estado</th><th>Elaborada por</th><th></th></tr></thead>
+        <tbody>
+        {% for f in lista %}
+        <tr style="{% if f.estado == 'anulada' %}opacity:.55;{% endif %}">
+          <td style="font-weight:800;font-family:monospace;">{{ f.numero }}</td>
+          <td>{{ f.fecha.strftime('%d/%m/%Y') }}</td>
+          <td>{{ f.cliente_nombre }}<div class="pq-kpi-sub">{{ f.cliente_documento or '' }}</div></td>
+          <td style="font-family:monospace;">{{ f.placa or '—' }}</td>
+          <td style="text-align:center;">{{ f.items|length }}</td>
+          <td style="text-align:right;font-weight:700;">{{ cop(f.total) }}</td>
+          <td>{% if f.estado == 'anulada' %}<span class="badge badge-danger">Anulada</span>{% else %}<span class="badge badge-success">Emitida</span>{% endif %}</td>
+          <td class="pq-kpi-sub">{{ f.creado_por or '—' }}</td>
+          <td><a href="{{ url_for('parq_servicios.ver_factura', fid=f.id) }}" class="btn btn-sm btn-secondary"><i class="bi bi-eye"></i> Ver / imprimir</a></td>
+        </tr>
+        {% else %}
+        <tr><td colspan="9" style="text-align:center;color:var(--text-muted);padding:32px;">Sin facturas en este periodo.</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}

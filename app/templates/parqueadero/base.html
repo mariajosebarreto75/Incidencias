@@ -177,6 +177,20 @@ body.sidebar-collapsed .nh-main{margin-left:0;}
         <i class="bi bi-arrow-up-circle"></i> Salidas
       </a>
       {% endif %}
+      {% if current_user.tiene_permiso('parqueadero.servicios') %}
+      <a class="parq-nav-link {% if nav_tipo == 'lavada' %}active{% endif %}"
+         href="{{ url_for('parq_servicios.servicios', tipo='lavada') }}">
+        <i class="bi bi-droplet-fill"></i> Lavadas
+      </a>
+      <a class="parq-nav-link {% if nav_tipo == 'mecanica' %}active{% endif %}"
+         href="{{ url_for('parq_servicios.servicios', tipo='mecanica') }}">
+        <i class="bi bi-wrench-adjustable"></i> Mecánica
+      </a>
+      <a class="parq-nav-link {% if request.endpoint in ('parq_servicios.facturas','parq_servicios.nueva_factura','parq_servicios.ver_factura') %}active{% endif %}"
+         href="{{ url_for('parq_servicios.facturas') }}">
+        <i class="bi bi-receipt"></i> Facturas
+      </a>
+      {% endif %}
       <a class="parq-nav-link {% if request.endpoint == 'parqueadero.alertas' %}active{% endif %}"
          href="{{ url_for('parqueadero.alertas') }}">
         <i class="bi bi-bell-fill"></i> Alertas
@@ -192,6 +206,12 @@ body.sidebar-collapsed .nh-main{margin-left:0;}
       <a class="parq-nav-link {% if request.endpoint == 'parqueadero.tarifas' %}active{% endif %}"
          href="{{ url_for('parqueadero.tarifas') }}">
         <i class="bi bi-gear"></i> Tarifas
+      </a>
+      {% endif %}
+      {% if current_user.tiene_permiso('parqueadero.servicios') %}
+      <a class="parq-nav-link {% if request.endpoint == 'parq_servicios.config_factura' %}active{% endif %}"
+         href="{{ url_for('parq_servicios.config_factura') }}">
+        <i class="bi bi-sliders"></i> Config. facturación
       </a>
       {% endif %}
       {% endif %}

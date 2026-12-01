@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>{{ emisor.titulo_documento or 'Factura' }} {{ f.numero }}</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='vendor/bootstrap-icons.min.css') }}">
+<style>
+*{box-sizing:border-box;margin:0;padding:0;}
+body{font-family:'Segoe UI',Arial,sans-serif;background:#e5e7eb;color:#111827;font-size:13px;}
+.toolbar{max-width:816px;margin:16px auto 0;display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:0 16px;}
+.toolbar a,.toolbar button{display:inline-flex;align-items:center;gap:6px;padding:8px 14px;border-radius:8px;border:1px solid #cbd5e1;
+  background:#fff;color:#0f172a;font-size:13px;font-weight:600;cursor:pointer;text-decoration:none;}
+.toolbar .primary{background:#0B6E75;border-color:#0B6E75;color:#fff;}
+.toolbar .danger{color:#b91c1c;border-color:#fecaca;}
+.hoja{max-width:816px;min-height:1056px;margin:12px auto 32px;background:#fff;padding:48px 52px;box-shadow:0 4px 24px rgba(0,0,0,.12);position:relative;}
+.top{display:flex;justify-content:space-between;gap:24px;border-bottom:3px solid #0B6E75;padding-bottom:18px;}
+.emisor h1{font-size:22px;color:#0D3B3E;margin-bottom:4px;}
+.emisor div{font-size:12px;color:#374151;line-height:1.55;}
+.doc{text-align:right;min-width:220px;}
+.doc .tit{font-size:13px;font-weight:800;text-transform:uppercase;letter-spacing:1px;color:#0B6E75;}
+.doc .num{font-size:24px;font-weight:800;margin:2px 0 6px;}
+.doc div{font-size:12px;color:#374151;line-height:1.55;}
+.cliente{display:grid;grid-template-columns:1fr 1fr;gap:6px 24px;margin:20px 0;padding:14px 16px;background:#f3f6f6;border-radius:8px;}
+.cliente span{display:block;font-size:10px;text-transform:uppercase;letter-spacing:.5px;color:#6b7280;font-weight:700;}
+.cliente b{font-size:13px;}
+table{width:100%;border-collapse:collapse;margin-top:8px;}
+th{background:#0D3B3E;color:#fff;font-size:11px;text-transform:uppercase;letter-spacing:.4px;padding:8px 10px;text-align:left;}
+td{padding:8px 10px;border-bottom:1px solid #e5e7eb;font-size:12.5px;vertical-align:top;}
+.r{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums;}
+.totales{margin-left:auto;width:300px;margin-top:14px;}
+.totales div{display:flex;justify-content:space-between;padding:6px 10px;font-size:13px;}
+.totales .grande{background:#0B6E75;color:#fff;border-radius:6px;font-size:16px;font-weight:800;margin-top:4px;}
+.obs{margin-top:22px;font-size:12px;color:#374151;}
+.legal{margin-top:28px;font-size:11px;color:#4b5563;line-height:1.5;white-space:pre-line;border-top:1px solid #e5e7eb;padding-top:12px;}
+.firmas{display:grid;grid-template-columns:1fr 1fr;gap:40px;margin-top:60px;}
+.firmas div{border-top:1px solid #6b7280;padding-top:6px;font-size:11px;color:#4b5563;text-align:center;}
+.pie{margin-top:24px;text-align:center;font-size:11px;color:#6b7280;white-space:pre-line;}
+.anulada{position:absolute;top:38%;left:50%;transform:translate(-50%,-50%) rotate(-25deg);font-size:96px;font-weight:900;
+  color:rgba(220,38,38,.16);border:10px solid rgba(220,38,38,.16);padding:4px 30px;border-radius:16px;pointer-events:none;}
+.aviso{max-width:816px;margin:10px auto 0;padding:10px 14px;border-radius:8px;background:#fee2e2;color:#991b1b;font-size:13px;font-weight:600;}
+@media (max-width:700px){.hoja{padding:24px 18px;min-height:auto;}.top{flex-direction:column;}.doc{text-align:left;}.cliente{grid-template-columns:1fr;}}
+@media print{
+  body{background:#fff;}
+  .toolbar,.aviso,.no-print{display:none !important;}
+  .hoja{box-shadow:none;margin:0;max-width:none;min-height:auto;padding:0;}
+  @page{size:letter;margin:14mm;}
+}
+</style>
+</head>
+<body>
+
+<div class="toolbar">
+  <a href="{{ url_for('parq_servicios.facturas', mes=f.fecha.strftime('%Y-%m')) }}"><i class="bi bi-arrow-left"></i> Facturas</a>
+  <button class="primary" onclick="window.print()"><i class="bi bi-printer"></i> Imprimir / Guardar PDF</button>
+  <a href="{{ url_for('parq_servicios.servicios') }}"><i class="bi bi-tools"></i> Servicios</a>
+  {% if f.estado == 'emitida' and current_user.tiene_permiso('parqueadero.eliminar') %}
+  <form method="post" action="{{ url_for('parq_servicios.anular_factura', fid=f.id) }}" style="margin-left:auto;"
+        onsubmit="const m = prompt('Motivo de la anulación:'); if (m === null) return false; this.motivo.value = m; return true;">
+    <input type="hidden" name="motivo">
+    <button class="danger"><i class="bi bi-x-octagon"></i> Anular</button>
+  </form>
+  {% endif %}
+</div>
+
+{% with messages = get_flashed_messages(with_categories=true) %}
+{% for cat, msg in messages %}
+<div class="aviso" style="{% if cat == 'success' %}background:#dcfce7;color:#166534;{% endif %}">{{ msg }}</div>
+{% endfor %}
+{% endwith %}
+{% if f.estado == 'anulada' %}
+<div class="aviso">Anulada por {{ f.anulada_por or '—' }} el {{ f.anulada_en.strftime('%d/%m/%Y %H:%M') if f.anulada_en }}{% if f.motivo_anulacion %} · Motivo: {{ f.motivo_anulacion }}{% endif %}</div>
+{% endif %}
+
+<div class="hoja">
+  {% if f.estado == 'anulada' %}<div class="anulada">ANULADA</div>{% endif %}
+
+  <div class="top">
+    <div class="emisor">
+      <h1>{{ emisor.nombre_negocio or 'Parqueadero' }}</h1>
+      {% if emisor.nit %}<div>NIT / C.C.: {{ emisor.nit }}</div>{% endif %}
+      {% if emisor.direccion %}<div>{{ emisor.direccion }}{% if emisor.ciudad %} · {{ emisor.ciudad }}{% endif %}</div>
+      {% elif emisor.ciudad %}<div>{{ emisor.ciudad }}</div>{% endif %}
+      {% if emisor.telefono %}<div>Tel.: {{ emisor.telefono }}</div>{% endif %}
+      {% if emisor.correo %}<div>{{ emisor.correo }}</div>{% endif %}
+    </div>
+    <div class="doc">
+      <div class="tit">{{ emisor.titulo_documento or 'Factura de venta' }}</div>
+      <div class="num">N.º {{ f.numero }}</div>
+      <div>Fecha: <b>{{ f.fecha.strftime('%d/%m/%Y') }}</b></div>
+      <div>Forma de pago: <b>{{ (f.forma_pago or 'contado')|capitalize }}</b></div>
+    </div>
+  </div>
+
+  <div class="cliente">
+    <div><span>Cliente</span><b>{{ f.cliente_nombre }}</b></div>
+    <div><span>Cédula / NIT</span><b>{{ f.cliente_documento or '—' }}</b></div>
+    <div><span>Teléfono</span><b>{{ f.cliente_telefono or '—' }}</b></div>
+    <div><span>Placa</span><b>{{ f.placa or '—' }}</b></div>
+    {% if f.cliente_direccion %}<div style="grid-column:1/-1;"><span>Dirección</span><b>{{ f.cliente_direccion }}</b></div>{% endif %}
+  </div>
+
+  <table>
+    <thead><tr><th style="width:90px;">Fecha</th><th>Descripción</th><th class="r" style="width:60px;">Cant.</th>
+      <th class="r" style="width:120px;">Valor unit.</th><th class="r" style="width:120px;">Total</th></tr></thead>
+    <tbody>
+    {% for it in f.items %}
+    <tr>
+      <td>{{ it.fecha.strftime('%d/%m/%Y') if it.fecha else '' }}</td>
+      <td>{{ it.descripcion }}</td>
+      <td class="r">{{ ('%g' % it.cantidad|float) }}</td>
+      <td class="r">{{ cop(it.valor_unitario) }}</td>
+      <td class="r">{{ cop(it.total) }}</td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+
+  <div class="totales">
+    <div><span>Subtotal</span><b>{{ cop(f.total) }}</b></div>
+    <div class="grande"><span>TOTAL</span><span>{{ cop(f.total) }}</span></div>
+  </div>
+
+  {% if f.observaciones %}<div class="obs"><b>Observaciones:</b> {{ f.observaciones }}</div>{% endif %}
+  {% if emisor.nota_legal %}<div class="legal">{{ emisor.nota_legal }}</div>{% endif %}
+
+  <div class="firmas">
+    <div>Elaborado por{% if f.creado_por %}: {{ f.creado_por }}{% endif %}</div>
+    <div>Recibido (firma y cédula)</div>
+  </div>
+  {% if emisor.pie_pagina %}<div class="pie">{{ emisor.pie_pagina }}</div>{% endif %}
+</div>
+</body>
+</html>

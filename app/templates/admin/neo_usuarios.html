@@ -790,6 +790,20 @@
                             </div>
                             <span class="uu-vista-none">Misma vista para todos</span>
                         </div>
+                        {%- set on = 'parqueadero.servicios' in perms -%}
+                        <div class="uu-mod-row {% if not on %}off{% endif %}" id="mr-{{ u.id }}-parqueadero.servicios">
+                            <label class="uu-toggle">
+                                <input type="checkbox" class="ptog-{{ u.id }}" data-permiso="parqueadero.servicios"
+                                       {% if on %}checked{% endif %}
+                                       onchange="onToggle(this,{{ u.id }})">
+                                <span class="uu-toggle-slider"></span>
+                            </label>
+                            <div class="uu-mod-info">
+                                <div class="uu-mod-name">Lavadas, mecánica y facturas</div>
+                                <div class="uu-mod-desc">Registrar servicios, reparto 60/40, pagos, facturar y configurar la factura</div>
+                            </div>
+                            <span class="uu-vista-none">Misma vista para todos</span>
+                        </div>
                         {%- set on = 'parqueadero.eliminar' in perms -%}
                         <div class="uu-mod-row {% if not on %}off{% endif %}" id="mr-{{ u.id }}-parqueadero.eliminar">
                             <label class="uu-toggle">
