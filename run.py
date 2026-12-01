@@ -92,6 +92,11 @@ _MIGRACIONES = [
     # Parqueadero: materiales de mecánica que salen del inventario de insumos
     "ALTER TABLE parq_servicio_materiales ADD COLUMN IF NOT EXISTS insumo_id INTEGER REFERENCES parq_insumos(id)",
     "ALTER TABLE parq_servicio_materiales ADD COLUMN IF NOT EXISTS costo_unitario NUMERIC(12,2)",
+    # Parqueadero: modelo de factura editable y edición de facturas
+    "ALTER TABLE parq_factura_config ADD COLUMN IF NOT EXISTS plantilla_json TEXT",
+    "ALTER TABLE parq_facturas ADD COLUMN IF NOT EXISTS opciones_json TEXT",
+    "ALTER TABLE parq_facturas ADD COLUMN IF NOT EXISTS editado_por VARCHAR(100)",
+    "ALTER TABLE parq_facturas ADD COLUMN IF NOT EXISTS editado_en TIMESTAMP",
 ]
 
 _SUPERVISORES_SEED = [

@@ -15,7 +15,8 @@ from flask_login import login_required, current_user
 from app.extensions import db
 from app.models.parq_cliente import ParqCliente
 from app.models.parq_servicio import (ParqServicio, ParqServicioMaterial, ParqFactura,
-                                      ParqFacturaItem, ParqFacturaConfig, ParqInsumo, ParqInsumoMov)
+                                      ParqFacturaItem, ParqFacturaConfig, ParqInsumo, ParqInsumoMov,
+                                      FACTURA_OPCIONES, leer_opciones_factura)
 from app.routes.parqueadero import _cop
 from app.services.parq_inventario_service import revertir_consumos, registrar_consumos
 
@@ -574,6 +575,18 @@ def _lineas_servicio(s: ParqServicio):
     return lineas
 
 
+def _opciones_desde_form(f, defecto=None):
+    """Lee del formulario qué partes mostrar (op_<clave>) y los datos adicionales (dato_label / dato_valor).
+    Si el formulario no trae la sección de opciones, devuelve `defecto`."""
+    if f.get("op_enviado") != "1":
+        return defecto
+    d = {k: f.get(f"op_{k}") == "1" for k in FACTURA_OPCIONES}
+    d["datos"] = [{"label": (l or "").strip(), "valor": (v or "").strip()}
+                  for l, v in zip_longest(f.getlist("dato_label"), f.getlist("dato_valor"), fillvalue="")
+                  if (l or "").strip() or (v or "").strip()]
+    return json.dumps(leer_opciones_factura(json.dumps(d)), ensure_ascii=False)
+
+
 @parq_serv_bp.route("/facturas/nueva", methods=["GET", "POST"])
 @login_required
 def nueva_factura():
@@ -624,7 +637,10 @@ def nueva_factura():
             forma_pago=request.form.get("forma_pago") or "contado",
             observaciones=(request.form.get("observaciones") or "").strip() or None,
             creado_por=_usuario(), emisor_json=json.dumps(cfg.emisor(), ensure_ascii=False),
+            opciones_json=_opciones_desde_form(request.form),
         )
+        if request.form.get("guardar_modelo") == "1" and fac.opciones_json:
+            cfg.plantilla_json = fac.opciones_json
         lineas = []
         for s in sorted(servicios, key=lambda x: (x.fecha, x.id)):
             lineas.extend(_lineas_servicio(s))
@@ -677,6 +693,7 @@ def nueva_factura():
         "parqueadero/factura_nueva.html", disponibles=disponibles, preseleccion=preseleccion,
         placa=placa, desde=desde, hasta=hasta, sug=sug, cfg=cfg, cop=_cop, hoy=date.today(),
         servicios_json={s.id: {"total": s.total, "placa": s.placa} for s in disponibles},
+        op=cfg.plantilla(), opciones_def=FACTURA_OPCIONES,
     )
 
 
@@ -686,7 +703,72 @@ def ver_factura(fid):
     _require(PERMISO)
     fac = db.session.get(ParqFactura, fid) or abort(404)
     emisor = json.loads(fac.emisor_json or "{}")
-    return render_template("parqueadero/factura_ver.html", f=fac, emisor=emisor, cop=_cop)
+    return render_template("parqueadero/factura_ver.html", f=fac, emisor=emisor, cop=_cop,
+                           op=fac.opciones(ParqFacturaConfig.obtener()))
+
+
+@parq_serv_bp.route("/facturas/<int:fid>/editar", methods=["GET", "POST"])
+@login_required
+def editar_factura(fid):
+    _require(PERMISO)
+    fac = db.session.get(ParqFactura, fid) or abort(404)
+    cfg = ParqFacturaConfig.obtener()
+    if fac.estado == "anulada":
+        flash("Una factura anulada no se puede editar.", "warning")
+        return redirect(url_for("parq_servicios.ver_factura", fid=fid))
+
+    if request.method == "POST":
+        f = request.form
+        nombre = (f.get("cliente_nombre") or "").strip()
+        if not nombre:
+            flash("El nombre del cliente es obligatorio.", "danger")
+            return redirect(url_for("parq_servicios.editar_factura", fid=fid))
+        lineas = []
+        for fx, d_, c_, v_ in zip_longest(f.getlist("it_fecha"), f.getlist("it_desc"),
+                                          f.getlist("it_cant"), f.getlist("it_valor"), fillvalue=""):
+            if not (d_ or "").strip():
+                continue
+            try:
+                fx = date.fromisoformat(fx) if fx else None
+            except ValueError:
+                fx = None
+            cant = _num(c_, 1.0) or 1.0
+            valor = _num(v_)
+            lineas.append((fx, d_.strip()[:300], cant, valor))
+        if not lineas:
+            flash("La factura debe tener al menos un renglón.", "danger")
+            return redirect(url_for("parq_servicios.editar_factura", fid=fid))
+        try:
+            fac.fecha = date.fromisoformat(f.get("fecha") or "")
+        except ValueError:
+            pass
+        fac.cliente_nombre = nombre[:200]
+        fac.cliente_documento = (f.get("cliente_documento") or "").strip()[:40] or None
+        fac.cliente_telefono = (f.get("cliente_telefono") or "").strip()[:30] or None
+        fac.cliente_direccion = (f.get("cliente_direccion") or "").strip()[:200] or None
+        fac.placa = _placa(f.get("placa")) or None
+        fac.forma_pago = f.get("forma_pago") or fac.forma_pago or "contado"
+        fac.observaciones = (f.get("observaciones") or "").strip() or None
+        fac.opciones_json = _opciones_desde_form(f, fac.opciones_json)
+        fac.items.clear()
+        db.session.flush()
+        total = 0.0
+        for i, (fx, d_, cant, valor) in enumerate(lineas):
+            t = round(cant * valor, 2)
+            total += t
+            fac.items.append(ParqFacturaItem(orden=i, fecha=fx, descripcion=d_, cantidad=cant,
+                                             valor_unitario=valor, total=t))
+        fac.total = round(total, 2)
+        fac.editado_por, fac.editado_en = _usuario(), datetime.now()
+        if f.get("guardar_modelo") == "1":
+            cfg.plantilla_json = fac.opciones_json
+        db.session.commit()
+        flash(f"Factura {fac.numero} actualizada"
+              + (" y guardada como modelo para las próximas." if f.get("guardar_modelo") == "1" else "."), "success")
+        return redirect(url_for("parq_servicios.ver_factura", fid=fid))
+
+    return render_template("parqueadero/factura_editar.html", f=fac, cfg=cfg, cop=_cop,
+                           op=fac.opciones(cfg), opciones_def=FACTURA_OPCIONES)
 
 
 @parq_serv_bp.route("/facturas/<int:fid>/anular", methods=["POST"])
@@ -739,13 +821,15 @@ def config_factura():
         cfg.pie_pagina = (f.get("pie_pagina") or "").strip() or None
         cfg.pct_propio = pct
         cfg.nombre_socio = (f.get("nombre_socio") or "Socio").strip()[:100]
+        cfg.plantilla_json = _opciones_desde_form(f, cfg.plantilla_json)
         cfg.actualizado_por = _usuario()
         db.session.commit()
         flash("Configuración guardada. El nuevo porcentaje aplica a los servicios que se registren desde ahora.",
               "success")
         return redirect(url_for("parq_servicios.config_factura"))
     ultima = ParqFactura.query.order_by(ParqFactura.consecutivo.desc()).first()
-    return render_template("parqueadero/factura_config.html", cfg=cfg, ultima=ultima)
+    return render_template("parqueadero/factura_config.html", cfg=cfg, ultima=ultima,
+                           op=cfg.plantilla(), opciones_def=FACTURA_OPCIONES)
 
 
 @parq_serv_bp.route("/api/servicios/cliente")

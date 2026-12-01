@@ -5,6 +5,7 @@ Reparto de la mano de obra: si `aplica_reparto` está marcado, la mano de obra s
 entre el dueño (`pct_propio`, por defecto 60%) y el socio (el resto, 40%).
 Los materiales de mecánica nunca entran al reparto: son 100% del dueño.
 """
+import json
 from datetime import datetime
 from app.extensions import db
 
@@ -231,10 +232,19 @@ class ParqFactura(db.Model):
     motivo_anulacion  = db.Column(db.String(300))
     # Copia de los datos del negocio al momento de emitirla (no cambia si luego se edita la configuración)
     emisor_json       = db.Column(db.Text, nullable=False, default="{}")
+    # Qué se muestra en esta factura y datos adicionales (null = usa el modelo de la configuración)
+    opciones_json     = db.Column(db.Text)
+    editado_por       = db.Column(db.String(100))
+    editado_en        = db.Column(db.DateTime)
 
     items     = db.relationship("ParqFacturaItem", back_populates="factura",
                                 cascade="all, delete-orphan", order_by="ParqFacturaItem.orden")
     servicios = db.relationship("ParqServicio", back_populates="factura")
+
+    def opciones(self, cfg=None):
+        base = cfg.plantilla() if cfg else None
+        return leer_opciones_factura(self.opciones_json, base) if self.opciones_json else \
+            (base or leer_opciones_factura(None))
 
 
 class ParqFacturaItem(db.Model):
@@ -268,6 +278,7 @@ class ParqFacturaConfig(db.Model):
     siguiente_consecutivo = db.Column(db.Integer, nullable=False, default=1)
     nota_legal            = db.Column(db.Text)
     pie_pagina            = db.Column(db.Text)
+    plantilla_json        = db.Column(db.Text)     # modelo de factura: qué campos se muestran
     pct_propio            = db.Column(db.Numeric(5, 2), nullable=False, default=60)
     nombre_socio          = db.Column(db.String(100), nullable=False, default="Socio")
     actualizado_por       = db.Column(db.String(100))
@@ -286,3 +297,35 @@ class ParqFacturaConfig(db.Model):
         return {k: getattr(self, k) or "" for k in (
             "nombre_negocio", "nit", "direccion", "ciudad", "telefono", "correo",
             "titulo_documento", "nota_legal", "pie_pagina")}
+
+    def plantilla(self):
+        return leer_opciones_factura(self.plantilla_json)
+
+
+# Partes de la factura que se pueden mostrar u ocultar: clave → (etiqueta, valor por defecto)
+FACTURA_OPCIONES = {
+    "forma_pago":  ("Forma de pago (contado / crédito)", False),
+    "placa":       ("Placa", False),
+    "fecha_items": ("Fecha en cada renglón", True),
+    "nota_legal":  ("Nota legal", True),
+    "pie":         ("Pie de página", True),
+    "elaborado":   ("Firma «Elaborado por»", False),
+    "recibido":    ("Firma «Recibido (firma y cédula)»", False),
+}
+
+
+def leer_opciones_factura(raw, base=None):
+    """Opciones de la factura con valores por defecto. `datos` = renglones extra [{label, valor}]."""
+    try:
+        d = json.loads(raw) if raw else {}
+        if not isinstance(d, dict):
+            d = {}
+    except (ValueError, TypeError):
+        d = {}
+    base = base or {}
+    out = {k: bool(d.get(k, base.get(k, dflt))) for k, (_, dflt) in FACTURA_OPCIONES.items()}
+    datos = d.get("datos", base.get("datos", []))
+    out["datos"] = [{"label": str(x.get("label") or "")[:60], "valor": str(x.get("valor") or "")[:300]}
+                    for x in (datos if isinstance(datos, list) else [])
+                    if isinstance(x, dict) and (x.get("label") or x.get("valor"))]
+    return out

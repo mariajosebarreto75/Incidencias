@@ -1,0 +1,143 @@
+{% extends "parqueadero/base.html" %}
+{% block title %}Editar {{ f.numero }}{% endblock %}
+
+{% block extra_head %}
+<style>
+.fe-grid{display:grid;grid-template-columns:1fr 360px;gap:20px;align-items:start;}
+.fe-row{display:grid;grid-template-columns:130px 1fr 70px 120px 110px 34px;gap:6px;margin-bottom:6px;align-items:center;}
+.fe-head{font-size:.68rem;font-weight:700;color:var(--text-muted);text-transform:uppercase;}
+.fe-tot{text-align:right;font-weight:700;font-variant-numeric:tabular-nums;font-size:.85rem;}
+.fe-total{font-size:1.6rem;font-weight:800;color:var(--teal-dark);font-variant-numeric:tabular-nums;}
+@media(max-width:900px){.fe-grid{grid-template-columns:1fr;}.fe-row{grid-template-columns:1fr 1fr;}.fe-row [name=it_desc]{grid-column:1/-1;}}
+</style>
+{% endblock %}
+
+{% macro n(v) %}{% set x = v|float %}{{ x|int if x == x|int else x|round(2) }}{% endmacro %}
+
+{% block content %}
+<div class="pq-page-header">
+  <div class="pq-page-title"><i class="bi bi-pencil-square"></i> Editar {{ (cfg.titulo_documento or 'factura')|lower }} {{ f.numero }}</div>
+  <div class="pq-page-sub">Cambia los datos del cliente, los renglones y qué partes salen impresas. El número no cambia.
+    {% if f.editado_en %}Última edición: {{ f.editado_por or '' }} el {{ f.editado_en.strftime('%d/%m/%Y %H:%M') }}.{% endif %}</div>
+  <div class="pq-page-actions">
+    <a href="{{ url_for('parq_servicios.ver_factura', fid=f.id) }}" class="btn btn-secondary" style="color:#fff;border-color:rgba(255,255,255,.3);background:rgba(255,255,255,.1);"><i class="bi bi-arrow-left"></i> Volver a la factura</a>
+  </div>
+</div>
+
+<div class="pq-content">
+  <form method="post" autocomplete="off">
+  <div class="fe-grid">
+    <div>
+      <div class="pq-card" style="margin-bottom:16px;">
+        <div class="pq-card-header"><i class="bi bi-list-ul" style="color:var(--cyan);"></i><span class="pq-card-title">Renglones</span></div>
+        <div class="pq-card-body">
+          <div class="fe-row fe-head"><span>Fecha</span><span>Descripción</span><span>Cant.</span><span>Valor unit.</span><span style="text-align:right;">Total</span><span></span></div>
+          <div id="feRows">
+            {% for it in f.items %}
+            <div class="fe-row">
+              <input type="date" name="it_fecha" class="form-control" value="{{ it.fecha.isoformat() if it.fecha else '' }}">
+              <input name="it_desc" class="form-control" value="{{ it.descripcion }}">
+              <input name="it_cant" class="form-control" inputmode="decimal" value="{{ n(it.cantidad) }}">
+              <input name="it_valor" class="form-control" inputmode="numeric" value="{{ n(it.valor_unitario) }}">
+              <span class="fe-tot"></span>
+              <button type="button" class="btn btn-sm btn-danger" data-quitar title="Quitar renglón"><i class="bi bi-x-lg"></i></button>
+            </div>
+            {% endfor %}
+          </div>
+          <button type="button" class="btn btn-secondary btn-sm" id="feAdd" style="margin-top:6px;"><i class="bi bi-plus-lg"></i> Agregar renglón</button>
+          {% if f.servicios %}
+          <div class="pq-kpi-sub" style="margin-top:10px;">Esta factura cubre {{ f.servicios|length }} servicio(s). Cambiar o quitar renglones solo cambia lo impreso;
+            los servicios siguen marcados como facturados (para liberarlos, anula la factura).</div>
+          {% endif %}
+        </div>
+      </div>
+
+      {% with guardar_modelo = true %}{% include "parqueadero/_factura_opciones.html" %}{% endwith %}
+    </div>
+
+    <div style="position:sticky;top:72px;">
+      <div class="pq-card" style="margin-bottom:16px;">
+        <div class="pq-card-header"><i class="bi bi-person-vcard" style="color:var(--cyan);"></i><span class="pq-card-title">Datos del cliente</span></div>
+        <div class="pq-card-body">
+          <div class="form-group"><label class="form-label">Cliente *</label>
+            <input name="cliente_nombre" class="form-control" required value="{{ f.cliente_nombre }}"></div>
+          <div class="form-group"><label class="form-label">NIT / C.C.</label>
+            <input name="cliente_documento" class="form-control" value="{{ f.cliente_documento or '' }}"></div>
+          <div class="form-group"><label class="form-label">Teléfono</label>
+            <input name="cliente_telefono" class="form-control" value="{{ f.cliente_telefono or '' }}"></div>
+          <div class="form-group"><label class="form-label">Dirección</label>
+            <input name="cliente_direccion" class="form-control" value="{{ f.cliente_direccion or '' }}"></div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+            <div class="form-group"><label class="form-label">Fecha factura</label>
+              <input type="date" name="fecha" class="form-control" value="{{ f.fecha.isoformat() }}"></div>
+            <div class="form-group"><label class="form-label">Forma de pago</label>
+              <select name="forma_pago" class="form-control form-select">
+                <option value="contado" {{ 'selected' if f.forma_pago != 'credito' }}>Contado</option>
+                <option value="credito" {{ 'selected' if f.forma_pago == 'credito' }}>Crédito</option>
+              </select></div>
+          </div>
+          <div class="form-group"><label class="form-label">Placa <span class="pq-kpi-sub">(solo sale si la marcas)</span></label>
+            <input name="placa" class="form-control" value="{{ f.placa or '' }}" style="text-transform:uppercase;"></div>
+          <div class="form-group" style="margin:0;"><label class="form-label">Observaciones / comentarios</label>
+            <textarea name="observaciones" class="form-control" rows="3">{{ f.observaciones or '' }}</textarea></div>
+        </div>
+      </div>
+      <div class="pq-card">
+        <div class="pq-card-body">
+          <div class="pq-kpi-label">Total</div>
+          <div class="fe-total" id="feTotal">$0</div>
+          <div class="pq-kpi-sub">Antes: {{ cop(f.total) }}</div>
+          <button class="btn btn-primary" style="width:100%;justify-content:center;margin-top:14px;padding:11px;">
+            <i class="bi bi-check-circle"></i> Guardar cambios</button>
+        </div>
+      </div>
+    </div>
+  </div>
+  </form>
+</div>
+
+<template id="feTpl">
+  <div class="fe-row">
+    <input type="date" name="it_fecha" class="form-control" value="{{ f.fecha.isoformat() }}">
+    <input name="it_desc" class="form-control" placeholder="Descripción">
+    <input name="it_cant" class="form-control" inputmode="decimal" value="1">
+    <input name="it_valor" class="form-control" inputmode="numeric" placeholder="Valor">
+    <span class="fe-tot"></span>
+    <button type="button" class="btn btn-sm btn-danger" data-quitar title="Quitar renglón"><i class="bi bi-x-lg"></i></button>
+  </div>
+</template>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+const $ = id => document.getElementById(id);
+function num(v) {
+  let s = String(v || "").replace(/[^\d,.]/g, "");
+  if (!s) return 0;
+  if (/^\d{1,3}([.,]\d{3})+$/.test(s)) return +s.replace(/[.,]/g, "");
+  const m = s.match(/^(\d{1,3}(?:\.\d{3})+|\d+),(\d{1,2})$/);
+  if (m) return +(m[1].replace(/\./g, "") + "." + m[2]);
+  return +s || 0;
+}
+const cop = v => "$" + Math.round(v).toLocaleString("es-CO");
+function calcular() {
+  let t = 0;
+  document.querySelectorAll("#feRows .fe-row").forEach(r => {
+    const sub = (num(r.querySelector("[name=it_cant]").value) || 1) * num(r.querySelector("[name=it_valor]").value);
+    const vacio = !r.querySelector("[name=it_desc]").value.trim();
+    r.querySelector(".fe-tot").textContent = vacio ? "" : cop(sub);
+    if (!vacio) t += sub;
+  });
+  $("feTotal").textContent = cop(t);
+}
+$("feAdd").addEventListener("click", () => {
+  $("feRows").appendChild($("feTpl").content.cloneNode(true));
+  $("feRows").lastElementChild.querySelector("[name=it_desc]").focus();
+});
+$("feRows").addEventListener("click", e => {
+  if (e.target.closest("[data-quitar]")) { e.target.closest(".fe-row").remove(); calcular(); }
+});
+document.addEventListener("input", calcular);
+calcular();
+</script>
+{% endblock %}

@@ -23,7 +23,7 @@ body{font-family:'Segoe UI',Arial,sans-serif;background:#e5e7eb;color:#111827;fo
 .doc div{font-size:12px;color:#374151;line-height:1.55;}
 .cliente{display:grid;grid-template-columns:1fr 1fr;gap:6px 24px;margin:20px 0;padding:14px 16px;background:#f3f6f6;border-radius:8px;}
 .cliente span{display:block;font-size:10px;text-transform:uppercase;letter-spacing:.5px;color:#6b7280;font-weight:700;}
-.cliente b{font-size:13px;}
+.cliente b{display:block;font-size:13px;min-height:1.3em;}
 table{width:100%;border-collapse:collapse;margin-top:8px;}
 th{background:#0D3B3E;color:#fff;font-size:11px;text-transform:uppercase;letter-spacing:.4px;padding:8px 10px;text-align:left;}
 td{padding:8px 10px;border-bottom:1px solid #e5e7eb;font-size:12.5px;vertical-align:top;}
@@ -53,6 +53,7 @@ td{padding:8px 10px;border-bottom:1px solid #e5e7eb;font-size:12.5px;vertical-al
 <div class="toolbar">
   <a href="{{ url_for('parq_servicios.facturas', mes=f.fecha.strftime('%Y-%m')) }}"><i class="bi bi-arrow-left"></i> Facturas</a>
   <button class="primary" onclick="window.print()"><i class="bi bi-printer"></i> Imprimir / Guardar PDF</button>
+  {% if f.estado == 'emitida' %}<a href="{{ url_for('parq_servicios.editar_factura', fid=f.id) }}"><i class="bi bi-pencil"></i> Editar</a>{% endif %}
   <a href="{{ url_for('parq_servicios.servicios') }}"><i class="bi bi-tools"></i> Servicios</a>
   {% if f.estado == 'emitida' and current_user.tiene_permiso('parqueadero.eliminar') %}
   <form method="post" action="{{ url_for('parq_servicios.anular_factura', fid=f.id) }}" style="margin-left:auto;"
@@ -88,25 +89,26 @@ td{padding:8px 10px;border-bottom:1px solid #e5e7eb;font-size:12.5px;vertical-al
       <div class="tit">{{ emisor.titulo_documento or 'Factura de venta' }}</div>
       <div class="num">N.º {{ f.numero }}</div>
       <div>Fecha: <b>{{ f.fecha.strftime('%d/%m/%Y') }}</b></div>
-      <div>Forma de pago: <b>{{ (f.forma_pago or 'contado')|capitalize }}</b></div>
+      {% if op.forma_pago %}<div>Forma de pago: <b>{{ (f.forma_pago or 'contado')|capitalize }}</b></div>{% endif %}
     </div>
   </div>
 
   <div class="cliente">
     <div><span>Cliente</span><b>{{ f.cliente_nombre }}</b></div>
-    <div><span>Cédula / NIT</span><b>{{ f.cliente_documento or '—' }}</b></div>
-    <div><span>Teléfono</span><b>{{ f.cliente_telefono or '—' }}</b></div>
-    <div><span>Placa</span><b>{{ f.placa or '—' }}</b></div>
-    {% if f.cliente_direccion %}<div style="grid-column:1/-1;"><span>Dirección</span><b>{{ f.cliente_direccion }}</b></div>{% endif %}
+    <div><span>NIT / C.C.</span><b>{{ f.cliente_documento or '' }}</b></div>
+    <div><span>Teléfono</span><b>{{ f.cliente_telefono or '' }}</b></div>
+    <div><span>Dirección</span><b>{{ f.cliente_direccion or '' }}</b></div>
+    {% if op.placa %}<div><span>Placa</span><b>{{ f.placa or '' }}</b></div>{% endif %}
+    {% for d in op.datos %}<div><span>{{ d.label }}</span><b>{{ d.valor }}</b></div>{% endfor %}
   </div>
 
   <table>
-    <thead><tr><th style="width:90px;">Fecha</th><th>Descripción</th><th class="r" style="width:60px;">Cant.</th>
+    <thead><tr>{% if op.fecha_items %}<th style="width:90px;">Fecha</th>{% endif %}<th>Descripción</th><th class="r" style="width:60px;">Cant.</th>
       <th class="r" style="width:120px;">Valor unit.</th><th class="r" style="width:120px;">Total</th></tr></thead>
     <tbody>
     {% for it in f.items %}
     <tr>
-      <td>{{ it.fecha.strftime('%d/%m/%Y') if it.fecha else '' }}</td>
+      {% if op.fecha_items %}<td>{{ it.fecha.strftime('%d/%m/%Y') if it.fecha else '' }}</td>{% endif %}
       <td>{{ it.descripcion }}</td>
       <td class="r">{{ ('%g' % it.cantidad|float) }}</td>
       <td class="r">{{ cop(it.valor_unitario) }}</td>
@@ -122,13 +124,15 @@ td{padding:8px 10px;border-bottom:1px solid #e5e7eb;font-size:12.5px;vertical-al
   </div>
 
   {% if f.observaciones %}<div class="obs"><b>Observaciones:</b> {{ f.observaciones }}</div>{% endif %}
-  {% if emisor.nota_legal %}<div class="legal">{{ emisor.nota_legal }}</div>{% endif %}
+  {% if op.nota_legal and emisor.nota_legal %}<div class="legal">{{ emisor.nota_legal }}</div>{% endif %}
 
-  <div class="firmas">
-    <div>Elaborado por{% if f.creado_por %}: {{ f.creado_por }}{% endif %}</div>
-    <div>Recibido (firma y cédula)</div>
+  {% if op.elaborado or op.recibido %}
+  <div class="firmas" style="{% if not (op.elaborado and op.recibido) %}grid-template-columns:minmax(0,320px);{% endif %}">
+    {% if op.elaborado %}<div>Elaborado por{% if f.creado_por %}: {{ f.creado_por }}{% endif %}</div>{% endif %}
+    {% if op.recibido %}<div>Recibido (firma y cédula)</div>{% endif %}
   </div>
-  {% if emisor.pie_pagina %}<div class="pie">{{ emisor.pie_pagina }}</div>{% endif %}
+  {% endif %}
+  {% if op.pie and emisor.pie_pagina %}<div class="pie">{{ emisor.pie_pagina }}</div>{% endif %}
 </div>
 </body>
 </html>

@@ -65,6 +65,10 @@ tr.fn-sel td{background:#ecfeff;}
           <button type="button" class="btn btn-secondary btn-sm" id="fnAddExtra"><i class="bi bi-plus-lg"></i> Agregar renglón</button>
         </div>
       </div>
+
+      <div style="margin-top:16px;">
+        {% with guardar_modelo = true %}{% include "parqueadero/_factura_opciones.html" %}{% endwith %}
+      </div>
     </div>
 
     <div style="position:sticky;top:72px;">
@@ -73,22 +77,21 @@ tr.fn-sel td{background:#ecfeff;}
         <div class="pq-card-body">
           <div class="form-group"><label class="form-label">Nombre / razón social *</label>
             <input name="cliente_nombre" class="form-control" required value="{{ sug.nombre }}"></div>
-          <div class="form-group"><label class="form-label">Cédula / NIT</label>
+          <div class="form-group"><label class="form-label">NIT / C.C.</label>
             <input name="cliente_documento" class="form-control" value="{{ sug.documento }}"></div>
           <div class="form-group"><label class="form-label">Teléfono</label>
             <input name="cliente_telefono" class="form-control" value="{{ sug.telefono }}"></div>
           <div class="form-group"><label class="form-label">Dirección</label>
             <input name="cliente_direccion" class="form-control"></div>
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
-            <div class="form-group"><label class="form-label">Placa</label>
-              <input name="placa" id="fnPlaca" class="form-control" value="{{ sug.placa }}" style="text-transform:uppercase;"></div>
             <div class="form-group"><label class="form-label">Fecha factura</label>
               <input type="date" name="fecha" class="form-control" value="{{ hoy.isoformat() }}"></div>
+            <div class="form-group"><label class="form-label">Forma de pago</label>
+              <select name="forma_pago" class="form-control form-select">
+                <option value="contado">Contado</option><option value="credito">Crédito</option>
+              </select></div>
           </div>
-          <div class="form-group"><label class="form-label">Forma de pago</label>
-            <select name="forma_pago" class="form-control form-select">
-              <option value="contado">Contado</option><option value="credito">Crédito</option>
-            </select></div>
+          <input type="hidden" name="placa" id="fnPlaca" value="{{ sug.placa }}">
           <div class="form-group" style="margin:0;"><label class="form-label">Observaciones</label>
             <textarea name="observaciones" class="form-control" rows="2"></textarea></div>
         </div>

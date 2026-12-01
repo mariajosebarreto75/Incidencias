@@ -1,0 +1,60 @@
+{# Modelo de factura: qué partes se muestran y datos adicionales.
+   Requiere: op (opciones actuales), opciones_def. Opcional: guardar_modelo (muestra la casilla). #}
+<div class="pq-card fo-card" style="margin-bottom:16px;">
+  <div class="pq-card-header"><i class="bi bi-ui-checks" style="color:var(--cyan);"></i>
+    <span class="pq-card-title">Qué sale en la factura</span></div>
+  <div class="pq-card-body">
+    <input type="hidden" name="op_enviado" value="1">
+    <div class="fo-checks">
+      {% for k, (label, _) in opciones_def.items() %}
+      <label class="fo-check"><input type="checkbox" name="op_{{ k }}" value="1" {{ 'checked' if op[k] }}> {{ label }}</label>
+      {% endfor %}
+    </div>
+
+    <div class="form-label" style="margin-top:14px;">Datos adicionales</div>
+    <div class="pq-kpi-sub" style="margin-bottom:6px;">Salen junto a los datos del cliente. Ej. «Correo», «Medio de pago: Nequi 300…», «Orden de compra».</div>
+    <div id="foDatos">
+      {% for d in op.datos %}
+      <div class="fo-dato">
+        <input name="dato_label" class="form-control" value="{{ d.label }}" placeholder="Título">
+        <input name="dato_valor" class="form-control" value="{{ d.valor }}" placeholder="Valor (vacío = para llenar a mano)">
+        <button type="button" class="btn btn-sm btn-danger" data-quitar-dato><i class="bi bi-x-lg"></i></button>
+      </div>
+      {% endfor %}
+    </div>
+    <button type="button" class="btn btn-secondary btn-sm" id="foAddDato"><i class="bi bi-plus-lg"></i> Agregar dato</button>
+
+    {% if guardar_modelo %}
+    <label class="fo-check" style="margin-top:14px;font-weight:700;">
+      <input type="checkbox" name="guardar_modelo" value="1"> Usar esto como modelo para las próximas facturas</label>
+    {% endif %}
+  </div>
+</div>
+
+<template id="foDatoTpl">
+  <div class="fo-dato">
+    <input name="dato_label" class="form-control" placeholder="Título">
+    <input name="dato_valor" class="form-control" placeholder="Valor (vacío = para llenar a mano)">
+    <button type="button" class="btn btn-sm btn-danger" data-quitar-dato><i class="bi bi-x-lg"></i></button>
+  </div>
+</template>
+
+<style>
+.fo-checks{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:6px 14px;}
+.fo-check{display:flex;align-items:center;gap:8px;font-size:.84rem;cursor:pointer;}
+.fo-check input{width:16px;height:16px;}
+.fo-dato{display:grid;grid-template-columns:1fr 1.6fr 34px;gap:6px;margin-bottom:6px;}
+</style>
+<script>
+(() => {
+  const cont = document.getElementById("foDatos");
+  document.getElementById("foAddDato").addEventListener("click", () => {
+    cont.appendChild(document.getElementById("foDatoTpl").content.cloneNode(true));
+    cont.lastElementChild.querySelector("input").focus();
+  });
+  cont.addEventListener("click", e => {
+    const b = e.target.closest("[data-quitar-dato]");
+    if (b) b.closest(".fo-dato").remove();
+  });
+})();
+</script>
