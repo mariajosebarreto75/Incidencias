@@ -73,8 +73,13 @@ def normalizar_recurso(valor) -> str:
     return re.sub(r"[^A-Z0-9]", "", txt)
 
 
+_RE_INDICADOR = re.compile(rf"{PREFIJO_INDICADOR}[A-Z]*\d+")
+
+
 def es_recurso_indicador(recurso_norm: str) -> bool:
-    return recurso_norm.startswith(PREFIJO_INDICADOR)
+    """BOL + letras + números. Las cuadrillas con letra al final (BOLM408A, BOLM434A…) no
+    reportan en el exporte y quedan fuera del indicador."""
+    return bool(_RE_INDICADOR.fullmatch(recurso_norm or ""))
 
 
 def _registrar_omitido(omitidos: dict, recurso_norm: str):
@@ -274,6 +279,8 @@ def leer_plan_neo(archivo, fecha: date):
             continue
         c_sede = _buscar_columna(df, "SEDE", obligatoria=False)
         c_rec = _buscar_columna(df, "RECURSO-CUADRILLA", obligatoria=False)
+        if c_rec is None:   # algunos planes traen la columna solo como "RECURSO"
+            c_rec = next((c for c in df.columns if _clave(c) == "RECURSO"), None)
         c_fecha = _buscar_columna(df, "FECHA", obligatoria=False)
         if c_sede is None or c_rec is None:
             continue

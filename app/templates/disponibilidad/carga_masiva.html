@@ -1,0 +1,180 @@
+{% extends "disponibilidad/base.html" %}
+{% block title %}Carga masiva{% endblock %}
+
+{% block extra_head %}
+<style>
+.cm-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px;margin-bottom:16px;}
+.cm-up{position:relative;border:2px dashed var(--border);border-radius:var(--radius);background:var(--surface);
+  padding:20px 16px;text-align:center;cursor:pointer;}
+.cm-up:hover{border-color:var(--cyan);background:var(--cyan-light);}
+.cm-up.listo{border-style:solid;border-color:#16a34a;background:#f0fdf4;}
+.cm-up input{position:absolute;inset:0;opacity:0;cursor:pointer;}
+.cm-up i{font-size:1.8rem;color:var(--cyan);}
+.cm-up-t{font-size:1rem;font-weight:800;margin-top:6px;}
+.cm-up-s{font-size:.75rem;color:var(--text-muted);margin-top:4px;}
+.cm-up-n{font-size:.8rem;font-weight:700;color:#15803d;margin-top:6px;}
+.cm-ok{color:#15803d;font-weight:700;}
+.cm-err{color:#b91c1c;font-weight:600;}
+.cm-skip{color:#b45309;font-weight:600;}
+.cm-num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap;}
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="pq-page-header">
+  <div class="pq-page-title"><i class="bi bi-collection"></i> Carga masiva</div>
+  <div class="pq-page-sub">Sube los archivos de varios días a la vez: se agrupan por la fecha del nombre del archivo y se guardan uno por uno</div>
+</div>
+
+<div class="pq-content" style="max-width:1100px;">
+  <div class="pq-card" style="margin-bottom:16px;{% if sin_config %}border-color:#fecaca;background:#fef2f2;{% endif %}">
+    <div class="pq-card-body" style="font-size:.85rem;">
+      {% if sin_config %}
+      <b style="color:#b91c1c;"><i class="bi bi-exclamation-triangle-fill"></i> Primero configura los recursos contratados de cada sede.</b>
+      Son la base de los recursos esperados de cada día.
+      <a href="{{ url_for('disponibilidad.configuracion') }}" style="color:var(--cyan);font-weight:700;">Ir a Configuración</a>
+      {% else %}
+      Recursos contratados:
+      {% for s in sedes %}<b>{{ nombre_sede[s] }} {{ contratados[s] }}</b>{% if not loop.last %} · {% endif %}{% endfor %}.
+      Si no son correctos, <a href="{{ url_for('disponibilidad.configuracion') }}" style="color:var(--cyan);font-weight:700;">cámbialos antes de subir</a>.
+      {% endif %}
+    </div>
+  </div>
+  <div class="cm-grid">
+    {% for campo, titulo, sub in [
+        ('CHAPARRAL', 'Chaparral', 'Exportes de Chaparral (Actividades-Daños_DD_MM_AA)'),
+        ('ESPINAL',   'Espinal',   'Exportes de Espinal (Actividades-Daños_DD_MM_AA)'),
+        ('NEO',       'Plan NEO',  'Planes diarios (PLAN DIARIO D-M-AAAA)'),
+      ] %}
+    <label class="cm-up" id="up-{{ campo }}">
+      <input type="file" multiple accept=".xlsx,.xlsm" data-fuente="{{ campo }}">
+      <i class="bi bi-files"></i>
+      <div class="cm-up-t">{{ titulo }}</div>
+      <div class="cm-up-s">{{ sub }}<br>Abre la carpeta y selecciona todos (Ctrl + A)</div>
+      <div class="cm-up-n" data-n></div>
+    </label>
+    {% endfor %}
+  </div>
+
+  <div class="pq-card" style="margin-bottom:16px;">
+    <div class="pq-card-body" style="display:flex;gap:18px;align-items:center;flex-wrap:wrap;">
+      <label style="display:flex;gap:8px;align-items:center;font-size:.85rem;cursor:pointer;">
+        <input type="checkbox" id="cmReemplazar"> Reemplazar los días que ya estén cargados</label>
+      <span class="pq-kpi-sub">Tipo de día automático (domingos y festivos = medio día). Se aplican las correcciones de código guardadas.</span>
+      <button class="btn btn-primary" id="cmSubir" style="margin-left:auto;padding:10px 20px;" disabled>
+        <i class="bi bi-cloud-arrow-up-fill"></i> <span>Subir días</span></button>
+    </div>
+  </div>
+
+  <div class="pq-card">
+    <div class="pq-card-header"><i class="bi bi-calendar3" style="color:var(--cyan);"></i>
+      <span class="pq-card-title">Días encontrados</span>
+      <span class="pq-kpi-sub" id="cmResumen" style="margin-left:auto;"></span></div>
+    <div class="pq-table-wrap">
+      <table class="pq-table">
+        <thead><tr><th>Fecha</th>
+          {% for s in sedes %}<th>{{ nombre_sede[s] }}</th>{% endfor %}<th>Plan NEO</th><th>Estado</th>
+          {% for s in sedes %}<th class="cm-num">{{ nombre_sede[s] }}</th>{% endfor %}<th></th></tr></thead>
+        <tbody id="cmFilas">
+          <tr><td colspan="{{ 5 + 2 * sedes|length }}" style="text-align:center;color:var(--text-muted);padding:24px;">Selecciona los archivos.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+const SEDES = {{ sedes|tojson }};
+const SIN_CONFIG = {{ 'true' if sin_config else 'false' }};
+const FUENTES = [...SEDES, "NEO"];
+const URL_DIA = {{ url_for('disponibilidad.carga_masiva_dia')|tojson }};
+const archivos = {};      // fecha → {CHAPARRAL: File, ESPINAL: File, NEO: File}
+const sueltos = [];       // archivos sin fecha reconocible en el nombre
+const $ = id => document.getElementById(id);
+
+function fechaDe(nombre) {
+  const m = nombre.match(/(\d{1,2})[_\-. ](\d{1,2})[_\-. ](\d{4}|\d{2})(?!\d)/);
+  if (!m) return null;
+  let [_, d, mes, a] = m;
+  if (a.length === 2) a = "20" + a;
+  if (+mes < 1 || +mes > 12 || +d < 1 || +d > 31) return null;
+  return `${a}-${mes.padStart(2, "0")}-${d.padStart(2, "0")}`;
+}
+const fmt = f => f.split("-").reverse().join("/");
+
+document.querySelectorAll("input[data-fuente]").forEach(inp => inp.addEventListener("change", () => {
+  const fuente = inp.dataset.fuente;
+  Object.values(archivos).forEach(d => delete d[fuente]);
+  for (const f of inp.files) {
+    const fe = fechaDe(f.name);
+    if (!fe) { sueltos.push(f.name); continue; }
+    (archivos[fe] ||= {})[fuente] = f;
+  }
+  const box = $("up-" + fuente);
+  box.classList.toggle("listo", inp.files.length > 0);
+  box.querySelector("[data-n]").textContent = inp.files.length ? inp.files.length + " archivo(s)" : "";
+  pintar();
+}));
+
+function pintar() {
+  const fechas = Object.keys(archivos).filter(f => Object.keys(archivos[f]).length).sort();
+  const completos = fechas.filter(f => FUENTES.every(x => archivos[f][x]));
+  $("cmFilas").innerHTML = fechas.map(f => `<tr id="fila-${f}">
+      <td style="white-space:nowrap;font-weight:700;">${fmt(f)}</td>
+      ${FUENTES.map(x => `<td>${archivos[f][x] ? '<i class="bi bi-check-circle-fill" style="color:#16a34a"></i>' : '<span class="cm-err">Falta</span>'}</td>`).join("")}
+      <td data-estado>${FUENTES.every(x => archivos[f][x]) ? '<span class="pq-kpi-sub">Listo para subir</span>' : '<span class="cm-err">Incompleto, no se sube</span>'}</td>
+      ${SEDES.map(s => `<td class="cm-num" data-sede="${s}"></td>`).join("")}<td data-link></td></tr>`).join("")
+    || `<tr><td colspan="${5 + 2 * SEDES.length}" style="text-align:center;color:var(--text-muted);padding:24px;">Selecciona los archivos.</td></tr>`;
+  $("cmResumen").textContent = fechas.length ? `${completos.length} día(s) completos de ${fechas.length}` +
+    (sueltos.length ? ` · ${sueltos.length} archivo(s) sin fecha en el nombre` : "") : "";
+  $("cmSubir").disabled = !completos.length || SIN_CONFIG;
+  $("cmSubir").querySelector("span").textContent = completos.length ? `Subir ${completos.length} día(s)` : "Subir días";
+}
+
+$("cmSubir").addEventListener("click", async () => {
+  const fechas = Object.keys(archivos).filter(f => FUENTES.every(x => archivos[f][x])).sort();
+  const btn = $("cmSubir");
+  btn.disabled = true;
+  document.querySelectorAll("input[data-fuente]").forEach(i => i.disabled = true);
+  let ok = 0, err = 0, omit = 0;
+  for (const [n, f] of fechas.entries()) {
+    btn.querySelector("span").textContent = `Subiendo ${n + 1} de ${fechas.length}…`;
+    const fila = $("fila-" + f), est = fila.querySelector("[data-estado]");
+    est.innerHTML = '<i class="bi bi-hourglass-split"></i> Procesando…';
+    const fd = new FormData();
+    fd.append("archivo_chaparral", archivos[f].CHAPARRAL);
+    fd.append("archivo_espinal", archivos[f].ESPINAL);
+    fd.append("archivo_neo", archivos[f].NEO);
+    fd.append("tipo_dia", "auto");
+    if ($("cmReemplazar").checked) fd.append("reemplazar", "1");
+    try {
+      const r = await fetch(URL_DIA, {method: "POST", body: fd});
+      const j = await r.json();
+      if (j.ok) {
+        ok++;
+        const avisos = (j.avisos || []).length ? ` · <span class="cm-skip">${j.avisos.join(" ")}</span>` : "";
+        est.innerHTML = `<span class="cm-ok">${j.reemplazo ? "Reemplazado" : "Guardado"}</span>` +
+          (j.fecha !== f ? ` <span class="cm-skip">(fecha real ${fmt(j.fecha)})</span>` : "") +
+          (j.problemas ? ` · <a href="${j.validar}" style="color:#b45309;">${j.problemas} código(s) a revisar</a>` : "") + avisos;
+        SEDES.forEach(s => {
+          const v = j.sedes[s];
+          fila.querySelector(`[data-sede="${s}"]`).innerHTML = v.disponibilidad == null ? "—" :
+            `<b>${v.disponibilidad}%</b><div class="pq-kpi-sub">${v.trabajaron}/${v.plan} · ${v.alertas} alerta(s)</div>`;
+        });
+        fila.querySelector("[data-link]").innerHTML = `<a href="${j.url}" class="btn btn-sm btn-secondary" target="_blank"><i class="bi bi-eye"></i></a>`;
+      } else if (j.omitido) {
+        omit++; est.innerHTML = `<span class="cm-skip">${j.error}</span>`;
+      } else {
+        err++; est.innerHTML = `<span class="cm-err">${j.error}</span>`;
+      }
+    } catch (e) {
+      err++; est.innerHTML = `<span class="cm-err">Error de conexión o del servidor (${e.message})</span>`;
+    }
+  }
+  btn.querySelector("span").textContent = `Listo: ${ok} guardado(s)` + (omit ? `, ${omit} omitido(s)` : "") + (err ? `, ${err} con error` : "");
+  $("cmResumen").innerHTML = `<a href="{{ url_for('disponibilidad.dashboard') }}?mes=${fechas[0].slice(0, 7)}" style="color:var(--cyan);font-weight:700;">Ver el indicador del mes</a>`;
+});
+</script>
+{% endblock %}

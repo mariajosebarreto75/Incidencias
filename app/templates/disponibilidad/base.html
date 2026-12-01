@@ -178,6 +178,10 @@ body.sidebar-collapsed .nh-main{margin-left:0;}
          href="{{ url_for('disponibilidad.cargar') }}">
         <i class="bi bi-cloud-arrow-up-fill"></i> Cargar archivos
       </a>
+      <a class="parq-nav-link {% if request.endpoint == 'disponibilidad.carga_masiva' %}active{% endif %}"
+         href="{{ url_for('disponibilidad.carga_masiva') }}">
+        <i class="bi bi-collection"></i> Carga masiva
+      </a>
       <a class="parq-nav-link {% if request.endpoint == 'disponibilidad.configuracion' %}active{% endif %}"
          href="{{ url_for('disponibilidad.configuracion') }}">
         <i class="bi bi-gear"></i> Configuración
