@@ -28,6 +28,16 @@ table{width:100%;border-collapse:collapse;margin-top:8px;}
 th{background:#0D3B3E;color:#fff;font-size:11px;text-transform:uppercase;letter-spacing:.4px;padding:8px 10px;text-align:left;}
 td{padding:8px 10px;border-bottom:1px solid #e5e7eb;font-size:12.5px;vertical-align:top;}
 .r{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums;}
+.bloque{margin-top:14px;border:1px solid #d1d5db;border-radius:8px;padding:12px 14px;page-break-inside:avoid;}
+.bl-tit{font-size:12px;font-weight:800;color:#0D3B3E;letter-spacing:.4px;border-bottom:2px solid #0B6E75;padding-bottom:6px;margin-bottom:8px;}
+.bl-mo{display:flex;justify-content:space-between;font-size:13.5px;font-weight:800;padding:4px 0;}
+.bl-mo b{font-variant-numeric:tabular-nums;}
+.bl-det{font-size:12.5px;color:#374151;padding:2px 0 6px 12px;white-space:pre-line;}
+.bl-sub{font-size:11px;font-weight:800;color:#0B6E75;letter-spacing:.5px;margin:8px 0 0 12px;}
+.bl-tab{margin-top:4px;}
+.bl-tab th{background:#e6f0f0;color:#0D3B3E;}
+.bl-subt{display:flex;justify-content:flex-end;gap:24px;font-size:12.5px;padding-top:8px;}
+.bl-subt b{min-width:110px;text-align:right;font-variant-numeric:tabular-nums;}
 .totales{margin-left:auto;width:300px;margin-top:14px;}
 .totales div{display:flex;justify-content:space-between;padding:6px 10px;font-size:13px;}
 .totales .grande{background:#0B6E75;color:#fff;border-radius:6px;font-size:16px;font-weight:800;margin-top:4px;}
@@ -102,6 +112,50 @@ td{padding:8px 10px;border-bottom:1px solid #e5e7eb;font-size:12.5px;vertical-al
     {% for d in op.datos %}<div><span>{{ d.label }}</span><b>{{ d.valor }}</b></div>{% endfor %}
   </div>
 
+  {% if f.agrupada %}
+  {% for b in f.bloques() %}
+  <div class="bloque">
+    {% if b.tipo == 'mecanica' %}
+    <div class="bl-tit">MECÁNICA{% if b.fecha %} · {{ b.fecha.strftime('%d/%m/%Y') }}{% endif %}{% if b.placa %} · Placa {{ b.placa }}{% endif %}{% if b.kilometraje %} · Kilometraje: {{ '{:,}'.format(b.kilometraje).replace(',', '.') }} km{% endif %}</div>
+    {% for it in b.mano_obra %}
+    <div class="bl-mo"><span>{{ it.descripcion|upper }}</span><b>{{ cop(it.total) }}</b></div>
+    {% endfor %}
+    {% if b.detalle %}<div class="bl-det"><b>Trabajo realizado:</b> {{ b.detalle }}</div>{% endif %}
+    {% if b.materiales %}
+    <div class="bl-sub">MATERIALES</div>
+    <table class="bl-tab">
+      <thead><tr>{% if op.fecha_items %}<th style="width:90px;">Fecha</th>{% endif %}<th>Descripción</th><th class="r" style="width:60px;">Cant.</th>
+        <th class="r" style="width:120px;">Valor unit.</th><th class="r" style="width:120px;">Total</th></tr></thead>
+      <tbody>
+      {% for it in b.materiales %}
+      <tr>{% if op.fecha_items %}<td>{{ it.fecha.strftime('%d/%m/%Y') if it.fecha else '' }}</td>{% endif %}
+        <td>{{ it.descripcion }}</td><td class="r">{{ '%g' % (it.cantidad|float) }}</td>
+        <td class="r">{{ cop(it.valor_unitario) }}</td><td class="r">{{ cop(it.total) }}</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% endif %}
+    <div class="bl-subt"><span>Subtotal mecánica</span><b>{{ cop(b.subtotal) }}</b></div>
+    {% else %}
+    <div class="bl-tit">{{ 'LAVADAS' if b.tipo == 'lavadas' else 'OTROS' }}</div>
+    <table class="bl-tab">
+      <thead><tr>{% if op.fecha_items %}<th style="width:90px;">Fecha</th>{% endif %}{% if b.tipo == 'lavadas' %}<th style="width:80px;">Placa</th>{% endif %}
+        <th>Descripción</th><th class="r" style="width:60px;">Cant.</th>
+        {% if b.tipo != 'lavadas' %}<th class="r" style="width:120px;">Valor unit.</th>{% endif %}<th class="r" style="width:120px;">Total</th></tr></thead>
+      <tbody>
+      {% for it in b['items'] %}
+      <tr>{% if op.fecha_items %}<td>{{ it.fecha.strftime('%d/%m/%Y') if it.fecha else '' }}</td>{% endif %}
+        {% if b.tipo == 'lavadas' %}<td style="font-weight:700;">{{ it.placa or '' }}</td>{% endif %}
+        <td>{{ it.descripcion }}</td><td class="r">{{ '%g' % (it.cantidad|float) }}</td>
+        {% if b.tipo != 'lavadas' %}<td class="r">{{ cop(it.valor_unitario) }}</td>{% endif %}<td class="r">{{ cop(it.total) }}</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    <div class="bl-subt"><span>Subtotal {{ 'lavadas' if b.tipo == 'lavadas' else 'otros' }}</span><b>{{ cop(b.subtotal) }}</b></div>
+    {% endif %}
+  </div>
+  {% endfor %}
+  {% else %}
   <table>
     <thead><tr>{% if op.fecha_items %}<th style="width:90px;">Fecha</th>{% endif %}<th>Descripción</th><th class="r" style="width:60px;">Cant.</th>
       <th class="r" style="width:120px;">Valor unit.</th><th class="r" style="width:120px;">Total</th></tr></thead>
@@ -117,6 +171,7 @@ td{padding:8px 10px;border-bottom:1px solid #e5e7eb;font-size:12.5px;vertical-al
     {% endfor %}
     </tbody>
   </table>
+  {% endif %}
 
   <div class="totales">
     <div><span>Subtotal</span><b>{{ cop(f.total) }}</b></div>

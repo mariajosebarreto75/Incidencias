@@ -561,18 +561,32 @@ def facturas():
 
 def _lineas_servicio(s: ParqServicio):
     """Renglones que un servicio aporta a la factura (cada uno con su fecha)."""
-    lineas = []
-    km = f" · Km {s.kilometraje:,}".replace(",", ".") if s.kilometraje else ""
-    desc = s.descripcion or ("Lavada" if s.tipo == "lavada" else "Servicio de mecánica")
-    if float(s.valor_mano_obra or 0) > 0:
-        prefijo = "Lavada" if s.tipo == "lavada" else "Mano de obra"
-        texto = desc if desc.lower().startswith(prefijo.lower()) else f"{prefijo}: {desc}"
-        lineas.append({"fecha": s.fecha, "descripcion": f"{texto} ({s.placa}{km})",
-                       "cantidad": 1, "valor_unitario": float(s.valor_mano_obra)})
+    base = {"fecha": s.fecha, "servicio_id": s.id, "placa": s.placa}
+    if s.tipo == "lavada":
+        lineas = [dict(base, seccion="lavada", descripcion=s.descripcion or "Lavada",
+                       cantidad=1, valor_unitario=float(s.valor_mano_obra or 0))]
+        for m in s.materiales:
+            lineas.append(dict(base, seccion="lavada", descripcion=m.descripcion,
+                               cantidad=float(m.cantidad), valor_unitario=float(m.valor_unitario)))
+        return lineas
+    # Mecánica: siempre lleva el renglón de mano de obra (guarda el km y el trabajo realizado)
+    lineas = [dict(base, seccion="mano_obra", descripcion="Mano de obra", cantidad=1,
+                   valor_unitario=float(s.valor_mano_obra or 0), kilometraje=s.kilometraje,
+                   detalle=s.descripcion)]
     for m in s.materiales:
-        lineas.append({"fecha": s.fecha, "descripcion": f"Material: {m.descripcion} ({s.placa})",
-                       "cantidad": float(m.cantidad), "valor_unitario": float(m.valor_unitario)})
+        lineas.append(dict(base, seccion="material", descripcion=m.descripcion, kilometraje=s.kilometraje,
+                           cantidad=float(m.cantidad), valor_unitario=float(m.valor_unitario)))
     return lineas
+
+
+def _item(orden, l):
+    """Crea el renglón de factura a partir de un dict de línea."""
+    t = round(l["cantidad"] * l["valor_unitario"], 2)
+    return ParqFacturaItem(orden=orden, fecha=l.get("fecha"), descripcion=l["descripcion"][:300],
+                           cantidad=l["cantidad"], valor_unitario=l["valor_unitario"], total=t,
+                           seccion=l.get("seccion") or "otro", servicio_id=l.get("servicio_id"),
+                           placa=l.get("placa") or None, kilometraje=l.get("kilometraje") or None,
+                           detalle=(l.get("detalle") or None))
 
 
 def _opciones_desde_form(f, defecto=None):
@@ -646,14 +660,9 @@ def nueva_factura():
             lineas.extend(_lineas_servicio(s))
             s.factura = fac
         lineas.extend(extras)
-        total = 0.0
         for i, l in enumerate(lineas):
-            t = round(l["cantidad"] * l["valor_unitario"], 2)
-            total += t
-            fac.items.append(ParqFacturaItem(orden=i, fecha=l["fecha"], descripcion=l["descripcion"][:300],
-                                             cantidad=l["cantidad"], valor_unitario=l["valor_unitario"],
-                                             total=t))
-        fac.total = round(total, 2)
+            fac.items.append(_item(i, l))
+        fac.total = round(sum(float(it.total) for it in fac.items), 2)
         cfg.siguiente_consecutivo = consecutivo + 1
         db.session.add(fac)
         db.session.commit()
@@ -724,17 +733,21 @@ def editar_factura(fid):
             flash("El nombre del cliente es obligatorio.", "danger")
             return redirect(url_for("parq_servicios.editar_factura", fid=fid))
         lineas = []
-        for fx, d_, c_, v_ in zip_longest(f.getlist("it_fecha"), f.getlist("it_desc"),
-                                          f.getlist("it_cant"), f.getlist("it_valor"), fillvalue=""):
+        for fx, d_, c_, v_, sec, sid, pl, km, det in zip_longest(
+                f.getlist("it_fecha"), f.getlist("it_desc"), f.getlist("it_cant"), f.getlist("it_valor"),
+                f.getlist("it_seccion"), f.getlist("it_servicio"), f.getlist("it_placa"),
+                f.getlist("it_km"), f.getlist("it_detalle"), fillvalue=""):
             if not (d_ or "").strip():
                 continue
             try:
                 fx = date.fromisoformat(fx) if fx else None
             except ValueError:
                 fx = None
-            cant = _num(c_, 1.0) or 1.0
-            valor = _num(v_)
-            lineas.append((fx, d_.strip()[:300], cant, valor))
+            lineas.append({"fecha": fx, "descripcion": d_.strip(), "cantidad": _num(c_, 1.0) or 1.0,
+                           "valor_unitario": _num(v_), "seccion": sec or None,
+                           "servicio_id": int(sid) if (sid or "").isdigit() else None,
+                           "placa": _placa(pl), "kilometraje": int(_num(km)) or None,
+                           "detalle": (det or "").strip()})
         if not lineas:
             flash("La factura debe tener al menos un renglón.", "danger")
             return redirect(url_for("parq_servicios.editar_factura", fid=fid))
@@ -750,15 +763,15 @@ def editar_factura(fid):
         fac.forma_pago = f.get("forma_pago") or fac.forma_pago or "contado"
         fac.observaciones = (f.get("observaciones") or "").strip() or None
         fac.opciones_json = _opciones_desde_form(f, fac.opciones_json)
+        agrupada = fac.agrupada
         fac.items.clear()
         db.session.flush()
-        total = 0.0
-        for i, (fx, d_, cant, valor) in enumerate(lineas):
-            t = round(cant * valor, 2)
-            total += t
-            fac.items.append(ParqFacturaItem(orden=i, fecha=fx, descripcion=d_, cantidad=cant,
-                                             valor_unitario=valor, total=t))
-        fac.total = round(total, 2)
+        for i, l in enumerate(lineas):
+            it = _item(i, l)
+            if not agrupada and not l["seccion"]:
+                it.seccion = None          # factura antigua: sigue como lista plana
+            fac.items.append(it)
+        fac.total = round(sum(float(it.total) for it in fac.items), 2)
         fac.editado_por, fac.editado_en = _usuario(), datetime.now()
         if f.get("guardar_modelo") == "1":
             cfg.plantilla_json = fac.opciones_json

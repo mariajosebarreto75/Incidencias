@@ -104,6 +104,15 @@ def resumen_mes(anio: int, mes: int):
 def dashboard():
     _require("disponibilidad.ver")
     anio, mes = _mes_param()
+    if not request.args.get("mes"):
+        # Al iniciar un mes todavía no hay días cargados: abrir el último mes con datos
+        ini = date(anio, mes, 1)
+        if not DispDia.query.filter(DispDia.fecha >= ini).first():
+            ultimo = DispDia.query.filter(DispDia.fecha < ini).order_by(DispDia.fecha.desc()).first()
+            if ultimo:
+                anio, mes = ultimo.fecha.year, ultimo.fecha.month
+                flash(f"Este mes todavía no tiene días cargados; se muestra {ultimo.fecha.strftime('%m/%Y')}.",
+                      "info")
     filas, totales, general = resumen_mes(anio, mes)
     return render_template(
         "disponibilidad/dashboard.html",

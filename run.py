@@ -97,6 +97,19 @@ _MIGRACIONES = [
     "ALTER TABLE parq_facturas ADD COLUMN IF NOT EXISTS opciones_json TEXT",
     "ALTER TABLE parq_facturas ADD COLUMN IF NOT EXISTS editado_por VARCHAR(100)",
     "ALTER TABLE parq_facturas ADD COLUMN IF NOT EXISTS editado_en TIMESTAMP",
+    # Parqueadero: factura agrupada (mecánica con mano de obra, trabajo realizado y materiales)
+    "ALTER TABLE parq_factura_items ADD COLUMN IF NOT EXISTS seccion VARCHAR(20)",
+    "ALTER TABLE parq_factura_items ADD COLUMN IF NOT EXISTS servicio_id INTEGER",
+    "ALTER TABLE parq_factura_items ADD COLUMN IF NOT EXISTS placa VARCHAR(20)",
+    "ALTER TABLE parq_factura_items ADD COLUMN IF NOT EXISTS kilometraje INTEGER",
+    "ALTER TABLE parq_factura_items ADD COLUMN IF NOT EXISTS detalle TEXT",
+]
+
+# Cambios de datos que se aplican UNA sola vez (quedan registrados en migraciones_datos).
+_DATOS_UNA_VEZ = [
+    ("2026-12-01_lavadas_descripcion",
+     "UPDATE parq_servicios SET descripcion = 'PRESTACIÓN SERVICIO LAVADO DE VEHÍCULO' "
+     "WHERE tipo = 'lavada' AND eliminado = false"),
 ]
 
 _SUPERVISORES_SEED = [
@@ -205,6 +218,27 @@ def _auto_migrar():
         except Exception as e:
             db.session.rollback()
             print(f"[Migración] Error en «{sql[:80]}»: {e}")
+
+    try:
+        db.session.execute(text("CREATE TABLE IF NOT EXISTS migraciones_datos ("
+                                 "nombre VARCHAR(100) PRIMARY KEY, aplicada_en TIMESTAMP DEFAULT CURRENT_TIMESTAMP)"))
+        db.session.commit()
+    except Exception as e:
+        db.session.rollback()
+        print(f"[Datos] No se pudo crear migraciones_datos: {e}")
+        return
+    for nombre, sql in _DATOS_UNA_VEZ:
+        try:
+            if db.session.execute(text("SELECT 1 FROM migraciones_datos WHERE nombre = :n"),
+                                  {"n": nombre}).first():
+                continue
+            r = db.session.execute(text(sql))
+            db.session.execute(text("INSERT INTO migraciones_datos (nombre) VALUES (:n)"), {"n": nombre})
+            db.session.commit()
+            print(f"[Datos] {nombre}: {r.rowcount} fila(s)")
+        except Exception as e:
+            db.session.rollback()
+            print(f"[Datos] Error en {nombre}: {e}")
 
 
 _PWD_DEFAULT = "Hesego2026*"

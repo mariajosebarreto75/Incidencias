@@ -241,6 +241,38 @@ class ParqFactura(db.Model):
                                 cascade="all, delete-orphan", order_by="ParqFacturaItem.orden")
     servicios = db.relationship("ParqServicio", back_populates="factura")
 
+    @property
+    def agrupada(self):
+        return any(it.seccion for it in self.items)
+
+    def bloques(self):
+        """Arma la factura por secciones: una por cada mecánica, luego lavadas y otros cobros."""
+        mecanicas, lavadas, otros = {}, [], []
+        for it in self.items:
+            if it.seccion in ("mano_obra", "material"):
+                b = mecanicas.setdefault(it.servicio_id or f"x{it.id}", {
+                    "tipo": "mecanica", "fecha": it.fecha, "placa": it.placa, "kilometraje": it.kilometraje,
+                    "detalle": None, "mano_obra": [], "materiales": [], "subtotal": 0.0})
+                if it.seccion == "mano_obra":
+                    b["mano_obra"].append(it)
+                    b["detalle"] = b["detalle"] or it.detalle
+                    b["fecha"] = it.fecha or b["fecha"]
+                else:
+                    b["materiales"].append(it)
+                for k in ("placa", "kilometraje"):
+                    b[k] = b[k] or getattr(it, k)
+                b["subtotal"] += _f(it.total)
+            elif it.seccion == "lavada":
+                lavadas.append(it)
+            else:
+                otros.append(it)
+        out = sorted(mecanicas.values(), key=lambda b: (b["fecha"] is None, b["fecha"] or datetime.min.date()))
+        if lavadas:
+            out.append({"tipo": "lavadas", "items": lavadas, "subtotal": sum(_f(i.total) for i in lavadas)})
+        if otros:
+            out.append({"tipo": "otros", "items": otros, "subtotal": sum(_f(i.total) for i in otros)})
+        return out
+
     def opciones(self, cfg=None):
         base = cfg.plantilla() if cfg else None
         return leer_opciones_factura(self.opciones_json, base) if self.opciones_json else \
@@ -258,6 +290,12 @@ class ParqFacturaItem(db.Model):
     cantidad       = db.Column(db.Numeric(10, 2), nullable=False, default=1)
     valor_unitario = db.Column(db.Numeric(12, 2), nullable=False, default=0)
     total          = db.Column(db.Numeric(12, 2), nullable=False, default=0)
+    # Agrupación en la factura: mano_obra | material | lavada | otro (null = factura antigua, lista plana)
+    seccion        = db.Column(db.String(20))
+    servicio_id    = db.Column(db.Integer)          # servicio de origen (agrupa mano de obra + materiales)
+    placa          = db.Column(db.String(20))
+    kilometraje    = db.Column(db.Integer)
+    detalle        = db.Column(db.Text)             # "Trabajo realizado" de la mecánica
 
     factura = db.relationship("ParqFactura", back_populates="items")
 

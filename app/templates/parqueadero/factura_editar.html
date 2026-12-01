@@ -7,6 +7,14 @@
 .fe-row{display:grid;grid-template-columns:130px 1fr 70px 120px 110px 34px;gap:6px;margin-bottom:6px;align-items:center;}
 .fe-head{font-size:.68rem;font-weight:700;color:var(--text-muted);text-transform:uppercase;}
 .fe-tot{text-align:right;font-weight:700;font-variant-numeric:tabular-nums;font-size:.85rem;}
+.fe-item{padding:4px 0;}
+.fe-mo{border-top:2px solid var(--border);margin-top:10px;padding-top:10px;}
+.fe-sec{font-size:.72rem;font-weight:800;color:var(--teal-dark);text-transform:uppercase;margin-bottom:4px;}
+.fe-sec-s{color:var(--text-muted);font-weight:700;}
+.fe-extra{display:grid;grid-template-columns:120px 120px 1fr;gap:8px;margin:2px 40px 6px 136px;}
+.fe-extra-l{grid-template-columns:120px;}
+.fe-extra label{font-size:.7rem;font-weight:700;color:var(--text-muted);display:flex;flex-direction:column;gap:2px;}
+@media(max-width:900px){.fe-extra{margin:2px 0 6px;grid-template-columns:1fr 1fr;}.fe-extra label:last-child{grid-column:1/-1;}}
 .fe-total{font-size:1.6rem;font-weight:800;color:var(--teal-dark);font-variant-numeric:tabular-nums;}
 @media(max-width:900px){.fe-grid{grid-template-columns:1fr;}.fe-row{grid-template-columns:1fr 1fr;}.fe-row [name=it_desc]{grid-column:1/-1;}}
 </style>
@@ -34,13 +42,34 @@
           <div class="fe-row fe-head"><span>Fecha</span><span>Descripción</span><span>Cant.</span><span>Valor unit.</span><span style="text-align:right;">Total</span><span></span></div>
           <div id="feRows">
             {% for it in f.items %}
-            <div class="fe-row">
-              <input type="date" name="it_fecha" class="form-control" value="{{ it.fecha.isoformat() if it.fecha else '' }}">
-              <input name="it_desc" class="form-control" value="{{ it.descripcion }}">
-              <input name="it_cant" class="form-control" inputmode="decimal" value="{{ n(it.cantidad) }}">
-              <input name="it_valor" class="form-control" inputmode="numeric" value="{{ n(it.valor_unitario) }}">
-              <span class="fe-tot"></span>
-              <button type="button" class="btn btn-sm btn-danger" data-quitar title="Quitar renglón"><i class="bi bi-x-lg"></i></button>
+            <div class="fe-item {{ 'fe-mo' if it.seccion == 'mano_obra' }}">
+              {% if it.seccion == 'mano_obra' %}<div class="fe-sec"><i class="bi bi-wrench-adjustable"></i> Mecánica</div>
+              {% elif it.seccion in ('material', 'lavada') %}<div class="fe-sec fe-sec-s">{{ 'Material' if it.seccion == 'material' else 'Lavada' }}</div>{% endif %}
+              <div class="fe-row">
+                <input type="date" name="it_fecha" class="form-control" value="{{ it.fecha.isoformat() if it.fecha else '' }}">
+                <input name="it_desc" class="form-control" value="{{ it.descripcion }}">
+                <input name="it_cant" class="form-control" inputmode="decimal" value="{{ n(it.cantidad) }}">
+                <input name="it_valor" class="form-control" inputmode="numeric" value="{{ n(it.valor_unitario) }}">
+                <span class="fe-tot"></span>
+                <button type="button" class="btn btn-sm btn-danger" data-quitar title="Quitar renglón"><i class="bi bi-x-lg"></i></button>
+              </div>
+              <input type="hidden" name="it_seccion" value="{{ it.seccion or '' }}">
+              <input type="hidden" name="it_servicio" value="{{ it.servicio_id or '' }}">
+              {% if it.seccion in ('mano_obra', 'lavada') %}
+              <div class="fe-extra {{ 'fe-extra-l' if it.seccion == 'lavada' }}">
+                <label>Placa<input name="it_placa" class="form-control" value="{{ it.placa or '' }}" style="text-transform:uppercase;"></label>
+                {% if it.seccion == 'mano_obra' %}
+                <label>Kilometraje<input name="it_km" class="form-control" inputmode="numeric" value="{{ it.kilometraje or '' }}" placeholder="Ej. 85400"></label>
+                <label>Trabajo realizado<textarea name="it_detalle" class="form-control" rows="2">{{ it.detalle or '' }}</textarea></label>
+                {% else %}
+                <input type="hidden" name="it_km" value=""><input type="hidden" name="it_detalle" value="">
+                {% endif %}
+              </div>
+              {% else %}
+              <input type="hidden" name="it_placa" value="{{ it.placa or '' }}">
+              <input type="hidden" name="it_km" value="{{ it.kilometraje or '' }}">
+              <input type="hidden" name="it_detalle" value="{{ it.detalle or '' }}">
+              {% endif %}
             </div>
             {% endfor %}
           </div>
@@ -97,13 +126,19 @@
 </div>
 
 <template id="feTpl">
-  <div class="fe-row">
-    <input type="date" name="it_fecha" class="form-control" value="{{ f.fecha.isoformat() }}">
-    <input name="it_desc" class="form-control" placeholder="Descripción">
-    <input name="it_cant" class="form-control" inputmode="decimal" value="1">
-    <input name="it_valor" class="form-control" inputmode="numeric" placeholder="Valor">
-    <span class="fe-tot"></span>
-    <button type="button" class="btn btn-sm btn-danger" data-quitar title="Quitar renglón"><i class="bi bi-x-lg"></i></button>
+  <div class="fe-item">
+    {% if f.agrupada %}<div class="fe-sec fe-sec-s">Otro cobro</div>{% endif %}
+    <div class="fe-row">
+      <input type="date" name="it_fecha" class="form-control" value="{{ f.fecha.isoformat() }}">
+      <input name="it_desc" class="form-control" placeholder="Descripción">
+      <input name="it_cant" class="form-control" inputmode="decimal" value="1">
+      <input name="it_valor" class="form-control" inputmode="numeric" placeholder="Valor">
+      <span class="fe-tot"></span>
+      <button type="button" class="btn btn-sm btn-danger" data-quitar title="Quitar renglón"><i class="bi bi-x-lg"></i></button>
+    </div>
+    <input type="hidden" name="it_seccion" value="{{ 'otro' if f.agrupada else '' }}">
+    <input type="hidden" name="it_servicio" value=""><input type="hidden" name="it_placa" value="">
+    <input type="hidden" name="it_km" value=""><input type="hidden" name="it_detalle" value="">
   </div>
 </template>
 {% endblock %}
@@ -135,7 +170,7 @@ $("feAdd").addEventListener("click", () => {
   $("feRows").lastElementChild.querySelector("[name=it_desc]").focus();
 });
 $("feRows").addEventListener("click", e => {
-  if (e.target.closest("[data-quitar]")) { e.target.closest(".fe-row").remove(); calcular(); }
+  if (e.target.closest("[data-quitar]")) { e.target.closest(".fe-item").remove(); calcular(); }
 });
 document.addEventListener("input", calcular);
 calcular();
