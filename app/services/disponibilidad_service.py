@@ -111,6 +111,16 @@ def _minutos(valor) -> int:
     return int(m.group(1)) * 60 + int(m.group(2)) if m else 0
 
 
+def minutos_en_terreno(inicio, fin, respaldo=0) -> int:
+    """Finalización − Inicio en minutos ('07:21', '10:54' → 213). Si la actividad
+    pasa la medianoche (fin < inicio) suma 24 h. Sin horas usa `respaldo` (Duración)."""
+    if not inicio or not fin:
+        return respaldo
+    i, f = _minutos(inicio), _minutos(fin)
+    d = f - i
+    return d + 1440 if d < 0 else d
+
+
 def _leer_excel(archivo, **kwargs):
     try:
         return pd.read_excel(archivo, engine="openpyxl", **kwargs)
@@ -425,7 +435,7 @@ def construir(datos: dict, correcciones: dict, alias: dict, contratados: dict,
             res["filas_total"] += 1
             r = recursos[sede].setdefault(item["codigo"], {
                 "recurso": item["codigo"], "actividades": 0, "minutos": 0,
-                "inicio": None, "fin": None, "registradas": 0})
+                "inicio": None, "fin": None, "registradas": 0, "min_terreno": 0, "tiempos": []})
             r["registradas"] += 1
             if fila["e"]:
                 res["excluidas_estado"] += 1
@@ -436,6 +446,10 @@ def construir(datos: dict, correcciones: dict, alias: dict, contratados: dict,
             res["actividades_validas"] += 1
             r["actividades"] += 1
             r["minutos"] += fila["m"]
+            # tiempo en terreno de la actividad = Finalización − Inicio
+            dur = minutos_en_terreno(fila["i"], fila["f"], fila["m"])
+            r["min_terreno"] += dur
+            r["tiempos"].append([fila["i"] or "", fila["f"] or "", dur])
             if fila["i"] and (r["inicio"] is None or fila["i"] < r["inicio"]):
                 r["inicio"] = fila["i"]
             if fila["f"] and (r["fin"] is None or fila["f"] > r["fin"]):
@@ -568,6 +582,8 @@ def calcular_sede(sede: str, fecha: date, recursos: dict, plan_sede: dict,
             "actividades": r["actividades"] if r else 0,
             "registradas": r.get("registradas", 0) if r else 0,   # todas las filas del exporte
             "horas": round((r["minutos"] if r else 0) / 60, 2),
+            "min_terreno": r.get("min_terreno", 0) if r else 0,   # Σ (Finalización − Inicio)
+            "tiempos": sorted(r.get("tiempos", []), key=lambda t: t[0]) if r else [],  # [inicio, fin, min]
             "inicio": r["inicio"] if r else None,
             "fin": r["fin"] if r else None,
             "tipo_brigada": p["tipo_brigada"] if p else "",

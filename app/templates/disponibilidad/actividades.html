@@ -44,6 +44,7 @@
       <select name="modo" class="form-control form-select" style="width:auto;" onchange="this.form.submit()">
         <option value="validas">Actividades válidas</option>
         <option value="todas" {{ 'selected' if modo == 'todas' }}>Todas las registradas</option>
+        <option value="tiempo" {{ 'selected' if modo == 'tiempo' }}>Tiempo en terreno (h:mm)</option>
       </select>
     </form>
     <a href="{{ url_for('disponibilidad.exportar_actividades', mes=mes_str, sede=sede, modo=modo) }}" class="btn btn-secondary"><i class="bi bi-file-earmark-excel"></i> Excel</a>
@@ -51,26 +52,40 @@
 </div>
 
 <div class="pq-content">
+  {% set tiempo = modo == 'tiempo' %}
   <div class="pq-kpi-row">
+    {% if tiempo %}
+    <div class="pq-kpi"><div class="pq-kpi-label">Tiempo en terreno</div><div class="pq-kpi-value">{{ hhmm(total) }} h</div>
+      <div class="pq-kpi-sub">en el mes{% if sede %} · {{ nombre_sede[sede] }}{% endif %}</div></div>
+    <div class="pq-kpi"><div class="pq-kpi-label">Promedio por actividad</div>
+      <div class="pq-kpi-value">{{ hhmm(total / total_act) if total_act else '—' }}</div>
+      <div class="pq-kpi-sub">{{ '{:,}'.format(total_act).replace(',', '.') }} actividades válidas</div></div>
+    {% else %}
     <div class="pq-kpi"><div class="pq-kpi-label">{{ 'Actividades registradas' if modo == 'todas' else 'Actividades válidas' }}</div><div class="pq-kpi-value">{{ '{:,}'.format(total).replace(',', '.') }}</div>
       <div class="pq-kpi-sub">en el mes{% if sede %} · {{ nombre_sede[sede] }}{% endif %}</div></div>
+    {% endif %}
     <div class="pq-kpi"><div class="pq-kpi-label">Recursos</div><div class="pq-kpi-value">{{ lista|length }}</div>
       <div class="pq-kpi-sub">{{ lista|selectattr('total')|list|length }} con actividades</div></div>
     <div class="pq-kpi"><div class="pq-kpi-label">Días cargados</div><div class="pq-kpi-value">{{ dias|selectattr('cargado')|list|length }}</div>
       <div class="pq-kpi-sub">de {{ dias|length }} del mes</div></div>
+    {% if not tiempo %}
     <div class="pq-kpi"><div class="pq-kpi-label">Promedio por recurso</div>
       <div class="pq-kpi-value">{{ (total / (lista|selectattr('total')|list|length))|round(1) if lista|selectattr('total')|list|length else '—' }}</div>
       <div class="pq-kpi-sub">actividades en el mes</div></div>
+    {% endif %}
   </div>
 
   <div class="pq-kpi-sub" style="margin:-4px 0 10px;font-size:.78rem;">
-    {% if modo == 'todas' %}
+    {% if tiempo %}
+    <b>Tiempo en terreno:</b> por cada actividad válida se resta <b>Finalización − Inicio</b> (si pasa la medianoche se suman 24 h)
+    y se suma por recurso y día. Pasa el mouse sobre una celda para ver cada actividad.
+    {% elif modo == 'todas' %}
     <b>Todas las registradas:</b> todas las filas del exporte del recurso, incluidas canceladas, suspendidas, inicio y fin de turno, alimentación y formación.
     {% else %}
     <b>Actividades válidas:</b> las que cuentan para el indicador (sin canceladas, suspendidas, inicio/fin de turno, alimentación ni formación).
     {% endif %}
   </div>
-  {% if modo == 'todas' and sin_reg %}
+  {% if modo != 'validas' and sin_reg %}
   <div class="flash-msg warning" style="margin-bottom:12px;"><i class="bi bi-exclamation-triangle-fill"></i>
     Los días {{ sin_reg|join(', ') }} se cargaron antes de guardar este dato y muestran solo las válidas.
     Vuelve a subirlos en Carga masiva marcando «Reemplazar».</div>
@@ -104,17 +119,19 @@
         {% if not c %}<td></td>
         {% elif c.n == 0 and c.estado == 'sin_actividad' %}<td class="c-sin" title="En Plan NEO sin actividades">0</td>
         {% elif c.n == 0 %}<td></td>
+        {% elif tiempo %}<td class="{{ 'c-np' if c.estado == 'no_en_plan' }}"
+            title="{{ c.act }} actividad(es){% for t in c.tiempos %}&#10;{{ t[0] }} – {{ t[1] }} = {{ hhmm(t[2]) }}{% endfor %}">{{ hhmm(c.n) }}</td>
         {% else %}<td class="{{ 'c-np' if c.estado == 'no_en_plan' }}" {% if c.estado == 'no_en_plan' %}title="No estaba en el Plan NEO"{% endif %}>{{ c.n }}</td>
         {% endif %}
         {% endfor %}
-        <td class="am-tot">{{ f.total }}<div class="am-sub">{{ f.trabajados }} día(s)</div></td>
+        <td class="am-tot">{{ hhmm(f.total) if tiempo else f.total }}<div class="am-sub">{{ f.trabajados }} día(s){% if tiempo and f.actividades %} · prom {{ hhmm(f.total / f.actividades) }}{% endif %}</div></td>
       </tr>
       {% endfor %}
       </tbody>
       <tfoot><tr>
         <td class="am-rec">TOTAL</td>
-        {% for d in dias %}<td>{{ por_dia[d.n] or '' }}</td>{% endfor %}
-        <td class="am-tot">{{ total }}</td>
+        {% for d in dias %}<td>{% if por_dia[d.n] %}{{ hhmm(por_dia[d.n]) if tiempo else por_dia[d.n] }}{% endif %}</td>{% endfor %}
+        <td class="am-tot">{{ hhmm(total) if tiempo else total }}</td>
       </tr></tfoot>
     </table>
   </div>

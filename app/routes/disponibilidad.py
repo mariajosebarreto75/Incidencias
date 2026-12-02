@@ -136,15 +136,54 @@ def _codigo_vista(cod):
     return f"{m.group(1)}-{m.group(2)}{m.group(3)}" if m else (cod or "")
 
 
+def _completar_detalle(dias):
+    """Días guardados antes de existir 'registradas' / 'min_terreno': los recalcula desde
+    las filas originales de su carga (sin tocar la disponibilidad) y los deja guardados."""
+    faltan = [d for d in dias if d.carga_id and any(
+        "min_terreno" not in r or "registradas" not in r for r in json.loads(d.detalle_json or "[]"))]
+    if not faltan:
+        return
+    alias, contratados, cache = _alias(), _contratados(), {}
+    for d in faltan:
+        if d.carga_id not in cache:
+            carga = db.session.get(DispCarga, d.carga_id)
+            try:
+                cache[d.carga_id] = ds.construir(carga.datos, carga.correcciones, alias, contratados,
+                                                 carga.tipo_dia) if carga else None
+            except Exception:
+                cache[d.carga_id] = None
+        r = cache[d.carga_id]
+        if not r:
+            continue
+        nuevos = {x["recurso"]: x for x in r["sedes"][d.sede]["detalle"]}
+        detalle = json.loads(d.detalle_json or "[]")
+        for x in detalle:
+            n = nuevos.get(x.get("recurso"))
+            if n:
+                for k in ("registradas", "min_terreno", "tiempos"):
+                    x[k] = n.get(k, x.get(k))
+        d.detalle_json = json.dumps(detalle, ensure_ascii=False)
+    db.session.commit()
+
+
+def hhmm(minutos):
+    """132 → '2:12'."""
+    m = int(minutos or 0)
+    return f"{m // 60}:{m % 60:02d}"
+
+
 def matriz_actividades(anio: int, mes: int, sede: str = "", modo: str = "validas"):
     """Por recurso: actividades de cada día del mes, total y días trabajados.
-    modo = validas (las que cuentan para el indicador) | todas (todas las filas del exporte)."""
+    modo = validas (las que cuentan para el indicador) | todas (todas las filas del exporte)
+         | tiempo (minutos en terreno: Σ Finalización − Inicio de las actividades válidas)."""
     ultimo = monthrange(anio, mes)[1]
     q = DispDia.query.filter(DispDia.fecha >= date(anio, mes, 1), DispDia.fecha <= date(anio, mes, ultimo))
     if sede:
         q = q.filter(DispDia.sede == sede)
+    dias_bd = q.all()
+    _completar_detalle(dias_bd)
     filas, cargados, sin_registradas = {}, set(), set()
-    for d in q.all():
+    for d in dias_bd:
         cargados.add(d.fecha.day)
         try:
             detalle = json.loads(d.detalle_json or "[]")
@@ -155,15 +194,24 @@ def matriz_actividades(anio: int, mes: int, sede: str = "", modo: str = "validas
             if not cod:
                 continue
             f = filas.setdefault((cod, d.sede), {"recurso": cod, "vista": _codigo_vista(cod), "sede": d.sede,
-                                                 "dias": {}, "total": 0, "trabajados": 0, "plan": 0})
+                                                 "dias": {}, "total": 0, "trabajados": 0, "plan": 0,
+                                                 "actividades": 0})
             act = int(r.get("actividades") or 0)
-            if modo == "todas":
+            f["actividades"] += act
+            if modo == "tiempo":
+                if "min_terreno" in r:
+                    act = int(r.get("min_terreno") or 0)
+                else:
+                    sin_registradas.add(d.fecha.day)
+                    act = int(round(float(r.get("horas") or 0) * 60))
+            elif modo == "todas":
                 if "registradas" in r:
                     act = int(r.get("registradas") or 0)
                 else:
                     sin_registradas.add(d.fecha.day)   # día cargado antes de guardar este dato
             # estado: ok | sin_actividad (en plan, no trabajó) | no_en_plan (trabajó sin estar en plan)
-            f["dias"][d.fecha.day] = {"n": act, "estado": r.get("estado", "")}
+            f["dias"][d.fecha.day] = {"n": act, "estado": r.get("estado", ""),
+                                      "act": int(r.get("actividades") or 0), "tiempos": r.get("tiempos") or []}
             f["total"] += act
             f["trabajados"] += 1 if act > 0 else 0
             f["plan"] += 1 if r.get("en_plan") else 0
@@ -179,13 +227,19 @@ def actividades():
     anio, mes = _mes_con_datos()
     sede = request.args.get("sede", "")
     sede = sede if sede in ds.SEDES else ""
-    modo = "todas" if request.args.get("modo") == "todas" else "validas"
+    modo = _modo_actividades()
     lista, por_dia, cargados, ultimo, sin_reg = matriz_actividades(anio, mes, sede, modo)
     dias = [{"n": n, "fecha": date(anio, mes, n), "medio": ds.tipo_de_dia(date(anio, mes, n))[0] == "medio",
              "cargado": n in cargados} for n in range(1, ultimo + 1)]
     return render_template("disponibilidad/actividades.html", lista=lista, por_dia=por_dia, dias=dias,
                            total=sum(por_dia.values()), mes_str=f"{anio}-{mes:02d}", sede=sede,
-                           sedes=ds.SEDES, nombre_sede=NOMBRE_SEDE, modo=modo, sin_reg=sin_reg)
+                           sedes=ds.SEDES, nombre_sede=NOMBRE_SEDE, modo=modo, sin_reg=sin_reg,
+                           total_act=sum(f["actividades"] for f in lista), hhmm=hhmm)
+
+
+def _modo_actividades():
+    m = request.args.get("modo")
+    return m if m in ("todas", "tiempo") else "validas"
 
 
 @disp_bp.route("/actividades/exportar")
@@ -195,24 +249,37 @@ def exportar_actividades():
     anio, mes = _mes_param()
     sede = request.args.get("sede", "")
     sede = sede if sede in ds.SEDES else ""
-    modo = "todas" if request.args.get("modo") == "todas" else "validas"
+    modo = _modo_actividades()
     lista, por_dia, _, ultimo, _ = matriz_actividades(anio, mes, sede, modo)
+    tiempo = modo == "tiempo"
+    fmt = (lambda v: hhmm(v) if v else None) if tiempo else (lambda v: v or None)
     filas = []
     for f in lista:
         fila = {"Recurso": f["vista"], "Sede": NOMBRE_SEDE.get(f["sede"], f["sede"])}
         for n in range(1, ultimo + 1):
-            fila[n] = f["dias"].get(n, {}).get("n") or None
-        fila["Total"] = f["total"]
+            fila[n] = fmt(f["dias"].get(n, {}).get("n"))
+        fila["Total"] = hhmm(f["total"]) if tiempo else f["total"]
         fila["Días trabajados"] = f["trabajados"]
+        if tiempo:
+            fila["Horas (decimal)"] = round(f["total"] / 60, 2)
+            fila["Actividades válidas"] = f["actividades"]
+            fila["Promedio por actividad"] = hhmm(f["total"] / f["actividades"]) if f["actividades"] else None
         filas.append(fila)
     tot = {"Recurso": "TOTAL", "Sede": ""}
-    tot.update({n: por_dia[n] or None for n in range(1, ultimo + 1)})
-    tot["Total"] = sum(por_dia.values())
+    tot.update({n: fmt(por_dia[n]) for n in range(1, ultimo + 1)})
+    tot["Total"] = hhmm(sum(por_dia.values())) if tiempo else sum(por_dia.values())
     filas.append(tot)
     buf = io.BytesIO()
-    pd.DataFrame(filas).to_excel(buf, index=False, sheet_name="Actividades", engine="openpyxl")
+    with pd.ExcelWriter(buf, engine="openpyxl") as xw:
+        pd.DataFrame(filas).to_excel(xw, index=False, sheet_name="Tiempo en terreno" if tiempo else "Actividades")
+        if tiempo:   # detalle de cada actividad: Inicio, Finalización y la resta
+            det = [{"Fecha": date(anio, mes, n), "Recurso": f["vista"], "Sede": NOMBRE_SEDE.get(f["sede"], f["sede"]),
+                    "Inicio": t[0], "Finalización": t[1], "Duración (h:mm)": hhmm(t[2]), "Minutos": t[2]}
+                   for f in lista for n, c in sorted(f["dias"].items()) for t in c.get("tiempos", [])]
+            det.sort(key=lambda x: (x["Fecha"], x["Sede"], x["Recurso"], x["Inicio"]))
+            pd.DataFrame(det or [{"Fecha": "Sin datos"}]).to_excel(xw, index=False, sheet_name="Detalle actividades")
     buf.seek(0)
-    nombre = (f"Actividades_{'todas' if modo == 'todas' else 'validas'}_{anio}-{mes:02d}"
+    nombre = (f"{'Tiempo_terreno' if tiempo else 'Actividades_' + modo}_{anio}-{mes:02d}"
               f"{'_' + NOMBRE_SEDE[sede] if sede else ''}.xlsx")
     return send_file(buf, as_attachment=True, download_name=nombre,
                      mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
@@ -518,8 +585,9 @@ def dia(fecha):
     if not registros:
         flash(f"No hay datos cargados para el {f.strftime('%d/%m/%Y')}.", "warning")
         return redirect(url_for("disponibilidad.dashboard", mes=f.strftime("%Y-%m")))
+    _completar_detalle(list(registros.values()))
     return render_template("disponibilidad/dia.html", fecha=f, registros=registros,
-                           sedes=[s for s in ds.SEDES if s in registros], nombre_sede=NOMBRE_SEDE)
+                           sedes=[s for s in ds.SEDES if s in registros], nombre_sede=NOMBRE_SEDE, hhmm=hhmm)
 
 
 @disp_bp.route("/dia/<fecha>/eliminar", methods=["POST"])
@@ -658,15 +726,18 @@ def exportar():
     } for s, t in totales.items()]
 
     recursos, alertas = [], []
-    for d in DispDia.query.filter(
+    dias_mes = DispDia.query.filter(
             DispDia.fecha >= date(anio, mes, 1),
             DispDia.fecha <= date(anio, mes, monthrange(anio, mes)[1])
-    ).order_by(DispDia.fecha, DispDia.sede).all():
+    ).order_by(DispDia.fecha, DispDia.sede).all()
+    _completar_detalle(dias_mes)
+    for d in dias_mes:
         for r in d.detalle:
             recursos.append({"Fecha": d.fecha, "Sede": NOMBRE_SEDE.get(d.sede, d.sede),
                              "Recurso": r["recurso"], "En Plan NEO": "Sí" if r["en_plan"] else "No",
                              "Trabajó": "Sí" if r["trabajo"] else "No",
                              "Actividades válidas": r["actividades"], "Horas": r["horas"],
+                             "Tiempo en terreno (h:mm)": hhmm(r["min_terreno"]) if "min_terreno" in r else None,
                              "Inicio": r["inicio"], "Fin": r["fin"]})
         for a in d.alertas:
             alertas.append({"Fecha": d.fecha, "Sede": NOMBRE_SEDE.get(d.sede, d.sede),

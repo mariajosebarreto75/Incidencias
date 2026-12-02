@@ -100,7 +100,7 @@
       <table class="pq-table">
         <thead><tr>
           <th>Recurso</th><th>Brigada</th><th>Llegada sede</th><th style="text-align:center;">En Plan NEO</th>
-          <th style="text-align:center;">Actividades válidas</th><th style="text-align:center;">Horas</th>
+          <th style="text-align:center;">Actividades válidas</th><th style="text-align:center;" title="Suma de Finalización − Inicio de cada actividad válida">Tiempo en terreno</th>
           <th>Inicio – Fin</th><th>Estado</th>
         </tr></thead>
         <tbody>
@@ -111,7 +111,16 @@
             <td class="dp-muted">{{ x.hora_llegada or '—' }}</td>
             <td style="text-align:center;">{% if x.en_plan %}<i class="bi bi-check-lg dp-ok"></i>{% else %}<i class="bi bi-x-lg dp-bad"></i>{% endif %}</td>
             <td style="text-align:center;">{{ x.actividades }}</td>
-            <td style="text-align:center;">{{ x.horas }}</td>
+            <td style="text-align:center;">
+              {% if x.min_terreno is defined %}
+                {% if x.tiempos %}
+                <details><summary style="cursor:pointer;font-weight:700;">{{ hhmm(x.min_terreno) }}</summary>
+                  <div class="dp-muted" style="font-size:.72rem;text-align:left;white-space:nowrap;margin-top:4px;">
+                    {% for t in x.tiempos %}{{ t[0] }} – {{ t[1] }} = <b>{{ hhmm(t[2]) }}</b><br>{% endfor %}
+                  </div></details>
+                {% else %}—{% endif %}
+              {% else %}{{ x.horas }} h{% endif %}
+            </td>
             <td class="dp-muted">{% if x.inicio %}{{ x.inicio }} – {{ x.fin }}{% else %}—{% endif %}</td>
             <td>
               {% if x.estado == 'ok' %}<span class="badge badge-success">Trabajó</span>
