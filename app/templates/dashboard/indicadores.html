@@ -1011,11 +1011,11 @@ function clearAllFilters() {
         </table>
       </div>
     </div>
-    <!-- Gráfico: reportes por contrato en el tiempo -->
+    <!-- Tabla: reportes por contrato × mes -->
     <div class="chart-card" style="margin-top:20px">
       <div class="chart-card-hdr" style="flex-wrap:wrap;gap:.5rem;">
-        <span class="chart-card-title">Reportes por contrato — en el tiempo</span>
-        <div style="display:flex;gap:.4rem;margin-left:auto;flex-wrap:wrap;" id="rctBtns">
+        <span class="chart-card-title">Reportes por contrato — por mes</span>
+        <div style="display:flex;gap:.4rem;margin-left:auto;flex-wrap:wrap;">
           <button id="rctBtnTotal" onclick="rctToggle('total')"
             style="padding:.25rem .75rem;border-radius:6px;font-size:.72rem;font-weight:700;cursor:pointer;border:1px solid #0B6E75;background:#E0F2FE;color:#0B6E75;">
             Total reportes
@@ -1024,17 +1024,15 @@ function clearAllFilters() {
             style="padding:.25rem .75rem;border-radius:6px;font-size:.72rem;font-weight:700;cursor:pointer;border:1px solid #DDE4EC;background:transparent;color:#8393AC;">
             Sin respuesta
           </button>
-          <button id="rctBtnMes" onclick="rctToggleAgrup('mes')"
-            style="padding:.25rem .75rem;border-radius:6px;font-size:.72rem;font-weight:700;cursor:pointer;border:1px solid #DDE4EC;background:transparent;color:#8393AC;">
-            <i class="bi bi-calendar3"></i> Por mes
-          </button>
-          <button id="rctBtnDia" onclick="rctToggleAgrup('dia')"
-            style="padding:.25rem .75rem;border-radius:6px;font-size:.72rem;font-weight:700;cursor:pointer;border:1px solid #DDE4EC;background:transparent;color:#8393AC;">
-            <i class="bi bi-calendar-day"></i> Por día
-          </button>
         </div>
       </div>
-      <div class="chart-wrap" style="height:360px"><canvas id="chartRCT"></canvas></div>
+      <div style="overflow-x:auto">
+        <table class="ctr-table" id="rctTable" style="font-size:.78rem;min-width:600px;">
+          <thead id="rctThead"></thead>
+          <tbody id="rctTbody"></tbody>
+          <tfoot id="rctTfoot"></tfoot>
+        </table>
+      </div>
     </div>
   </div><!-- /tab-contratos -->
 
@@ -1847,14 +1845,11 @@ function escHtml(s){ return s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>'
 // ─── INIT ────────────────────────────────────────────────────
 document.addEventListener('DOMContentLoaded', ()=>{});
 
-// ─── GRÁFICO: REPORTES POR CONTRATO EN EL TIEMPO ─────────────
-let chartRCT = null;
+// ─── TABLA: REPORTES POR CONTRATO × MES ──────────────────────
 let chartRCTBuilt = false;
-let _rctSerie  = { total: true, sin_resp: false };  // qué métricas mostrar
-let _rctAgrup  = 'mes';                              // 'mes' o 'dia'
+let _rctSerie = { total: true, sin_resp: false };
 
-// Paleta de colores por contrato (cíclica)
-const RCT_PALETTE = ['#0B6E75','#D97706','#7C3AED','#059669','#DC2626','#0369A1','#92400E','#065F46','#9F1239','#374151'];
+const MESES_CORTO = ['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
 
 function rctToggle(serie) {
     const activas = Object.values(_rctSerie).filter(Boolean).length;
@@ -1864,18 +1859,9 @@ function rctToggle(serie) {
     _rctRender();
 }
 
-function rctToggleAgrup(agrup) {
-    _rctAgrup = agrup;
-    _rctUpdateBtns();
-    _rctRender();
-}
-
 function _rctUpdateBtns() {
-    const dim = false;
     const btnT = document.getElementById('rctBtnTotal');
     const btnS = document.getElementById('rctBtnSinResp');
-    const btnM = document.getElementById('rctBtnMes');
-    const btnD = document.getElementById('rctBtnDia');
     if (!btnT) return;
     btnT.style.background  = _rctSerie.total    ? '#E0F2FE'  : 'transparent';
     btnT.style.color       = _rctSerie.total    ? '#0B6E75'  : '#8393AC';
@@ -1883,102 +1869,95 @@ function _rctUpdateBtns() {
     btnS.style.background  = _rctSerie.sin_resp ? '#FEF3C7'  : 'transparent';
     btnS.style.color       = _rctSerie.sin_resp ? '#D97706'  : '#8393AC';
     btnS.style.borderColor = _rctSerie.sin_resp ? '#D97706'  : '#DDE4EC';
-    btnM.style.background  = _rctAgrup === 'mes' ? '#EDE9FE' : 'transparent';
-    btnM.style.color       = _rctAgrup === 'mes' ? '#7C3AED' : '#8393AC';
-    btnM.style.borderColor = _rctAgrup === 'mes' ? '#7C3AED' : '#DDE4EC';
-    btnD.style.background  = _rctAgrup === 'dia' ? '#EDE9FE' : 'transparent';
-    btnD.style.color       = _rctAgrup === 'dia' ? '#7C3AED' : '#8393AC';
-    btnD.style.borderColor = _rctAgrup === 'dia' ? '#7C3AED' : '#DDE4EC';
 }
 
-function _rctFmtLabel(periodo) {
-    if (!periodo) return '';
-    if (_rctAgrup === 'mes') {
-        // "2026-11" → "Nov 26"
-        const [y, m] = periodo.split('-');
-        const meses = ['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
-        return (meses[parseInt(m)-1] || m) + ' ' + String(y).slice(2);
-    }
-    // "2026-11-25" → "25-Nov"
-    const p = periodo.split('-');
-    const meses = ['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
-    return p[2] + '-' + (meses[parseInt(p[1])-1] || p[1]);
+function _rctFmtMes(periodo) {
+    // "2026-11" → "Nov 26"
+    const [y, m] = periodo.split('-');
+    return (MESES_CORTO[parseInt(m)-1] || m) + " '" + String(y).slice(2);
+}
+
+function _badge(val, tipo) {
+    if (val === 0) return `<span style="color:#94a3b8">0</span>`;
+    if (tipo === 'total') return `<span style="background:#E0F2FE;color:#0B6E75;padding:2px 7px;border-radius:10px;font-weight:700;font-size:.75rem">${val}</span>`;
+    // sin_resp
+    return val > 0
+        ? `<span style="background:#FEF3C7;color:#92400E;padding:2px 7px;border-radius:10px;font-weight:700;font-size:.75rem">${val}</span>`
+        : `<span style="color:#94a3b8">0</span>`;
 }
 
 function _rctRender() {
-    const src = _rctAgrup === 'mes' ? RCT_MES : RCT_DIA;
-    if (!src || src.length === 0) {
-        if (chartRCT) { chartRCT.destroy(); chartRCT = null; }
-        return;
-    }
-    // Periodos únicos ordenados
-    const periodos = [...new Set(src.map(r => r.periodo))].sort();
-    // Contratos únicos
-    const contratos = [...new Set(src.map(r => r.contrato))].sort();
-    // Mapas: contrato → periodo → {total, sin_resp}
-    const mapData = {};
-    src.forEach(r => {
-        if (!mapData[r.contrato]) mapData[r.contrato] = {};
-        mapData[r.contrato][r.periodo] = { total: r.total, sin_resp: r.sin_resp };
+    if (!RCT_MES || RCT_MES.length === 0) return;
+    const periodos  = [...new Set(RCT_MES.map(r => r.periodo))].sort();
+    const contratos = [...new Set(RCT_MES.map(r => r.contrato))].sort((a,b) => {
+        // Ordenar por total descendente
+        const totA = RCT_MES.filter(r=>r.contrato===a).reduce((s,r)=>s+r.total,0);
+        const totB = RCT_MES.filter(r=>r.contrato===b).reduce((s,r)=>s+r.total,0);
+        return totB - totA;
     });
 
-    const datasets = [];
-    contratos.forEach((c, ci) => {
-        const color = RCT_PALETTE[ci % RCT_PALETTE.length];
-        if (_rctSerie.total) {
-            datasets.push({
-                label: c + ' — Total',
-                data: periodos.map(p => (mapData[c] && mapData[c][p]) ? mapData[c][p].total : 0),
-                borderColor: color,
-                backgroundColor: color + '22',
-                fill: false, tension: 0.3,
-                pointRadius: 3, pointBackgroundColor: color,
-                borderWidth: 2,
-            });
-        }
-        if (_rctSerie.sin_resp) {
-            datasets.push({
-                label: c + ' — Sin resp.',
-                data: periodos.map(p => (mapData[c] && mapData[c][p]) ? mapData[c][p].sin_resp : 0),
-                borderColor: color,
-                backgroundColor: color + '11',
-                fill: false, tension: 0.3,
-                pointRadius: 3, pointBackgroundColor: color,
-                borderWidth: 2,
-                borderDash: [5, 3],
-            });
-        }
+    // Mapa contrato → periodo → {total, sin_resp}
+    const map = {};
+    RCT_MES.forEach(r => {
+        if (!map[r.contrato]) map[r.contrato] = {};
+        map[r.contrato][r.periodo] = { total: r.total, sin_resp: r.sin_resp };
     });
 
-    const ctx = document.getElementById('chartRCT').getContext('2d');
-    if (chartRCT) chartRCT.destroy();
-    chartRCT = new Chart(ctx, {
-        type: 'line',
-        data: { labels: periodos.map(_rctFmtLabel), datasets },
-        options: {
-            responsive: true, maintainAspectRatio: false,
-            plugins: {
-                legend: {
-                    display: true,
-                    position: 'bottom',
-                    labels: { color: '#101A2E', font: { size: 10 }, boxWidth: 14, padding: 8,
-                        filter: item => item.text.length < 60
-                    }
-                },
-                tooltip: {
-                    mode: 'index', intersect: false,
-                    callbacks: {
-                        title: items => _rctAgrup === 'mes' ? 'Mes: ' + items[0].label : 'Fecha: ' + items[0].label,
-                        label: c => ' ' + c.dataset.label + ': ' + c.parsed.y,
-                    }
-                }
-            },
-            scales: {
-                x: { grid: { color: '#F1F5F9' }, ticks: { color: '#5B6B84', font: { size: 10 }, maxRotation: 45 } },
-                y: { grid: { color: '#F1F5F9' }, ticks: { color: '#8393AC', font: { size: 10 } }, beginAtZero: true }
-            }
-        }
+    // Totales por período
+    const totPeriodo = {};
+    const sinPeriodo = {};
+    periodos.forEach(p => {
+        totPeriodo[p] = contratos.reduce((s,c) => s + ((map[c]&&map[c][p]) ? map[c][p].total    : 0), 0);
+        sinPeriodo[p] = contratos.reduce((s,c) => s + ((map[c]&&map[c][p]) ? map[c][p].sin_resp : 0), 0);
     });
+
+    // Cabecera
+    const thead = document.getElementById('rctThead');
+    const nCols = (_rctSerie.total ? 1 : 0) + (_rctSerie.sin_resp ? 1 : 0);
+    thead.innerHTML = `<tr>
+        <th style="min-width:200px;text-align:left">Contrato</th>
+        ${periodos.map(p => `<th colspan="${nCols}" style="text-align:center;border-left:1px solid #e2e8f0">${_rctFmtMes(p)}</th>`).join('')}
+        <th colspan="${nCols}" style="text-align:center;border-left:2px solid #0B6E75;color:#0B6E75">Total</th>
+    </tr>
+    ${nCols > 1 ? `<tr>
+        <th></th>
+        ${periodos.map(() => `
+            ${_rctSerie.total    ? '<th style="text-align:center;font-size:.7rem;color:#0B6E75;border-left:1px solid #e2e8f0">Total</th>' : ''}
+            ${_rctSerie.sin_resp ? '<th style="text-align:center;font-size:.7rem;color:#92400E">Sin resp.</th>' : ''}
+        `).join('')}
+        ${_rctSerie.total    ? '<th style="text-align:center;font-size:.7rem;color:#0B6E75;border-left:2px solid #0B6E75">Total</th>' : ''}
+        ${_rctSerie.sin_resp ? '<th style="text-align:center;font-size:.7rem;color:#92400E">Sin resp.</th>' : ''}
+    </tr>` : ''}`;
+
+    // Cuerpo
+    const tbody = document.getElementById('rctTbody');
+    tbody.innerHTML = contratos.map(c => {
+        const totC    = periodos.reduce((s,p) => s + ((map[c]&&map[c][p]) ? map[c][p].total    : 0), 0);
+        const sinC    = periodos.reduce((s,p) => s + ((map[c]&&map[c][p]) ? map[c][p].sin_resp : 0), 0);
+        return `<tr>
+            <td style="font-weight:600;white-space:nowrap">${c}</td>
+            ${periodos.map(p => {
+                const d = (map[c]&&map[c][p]) ? map[c][p] : {total:0,sin_resp:0};
+                return `
+                    ${_rctSerie.total    ? `<td style="text-align:center;border-left:1px solid #e2e8f0">${_badge(d.total,'total')}</td>` : ''}
+                    ${_rctSerie.sin_resp ? `<td style="text-align:center">${_badge(d.sin_resp,'sin')}</td>` : ''}`;
+            }).join('')}
+            ${_rctSerie.total    ? `<td style="text-align:center;border-left:2px solid #0B6E75">${_badge(totC,'total')}</td>` : ''}
+            ${_rctSerie.sin_resp ? `<td style="text-align:center">${_badge(sinC,'sin')}</td>` : ''}
+        </tr>`;
+    }).join('');
+
+    // Pie
+    const tfoot = document.getElementById('rctTfoot');
+    tfoot.innerHTML = `<tr style="background:var(--surf2,#f8fafc);font-weight:700;border-top:2px solid #e2e8f0">
+        <td style="color:#64748b;font-size:.72rem;text-transform:uppercase;letter-spacing:.4px">TOTAL</td>
+        ${periodos.map(p => `
+            ${_rctSerie.total    ? `<td style="text-align:center;border-left:1px solid #e2e8f0">${_badge(totPeriodo[p],'total')}</td>` : ''}
+            ${_rctSerie.sin_resp ? `<td style="text-align:center">${_badge(sinPeriodo[p],'sin')}</td>` : ''}
+        `).join('')}
+        ${_rctSerie.total    ? `<td style="text-align:center;border-left:2px solid #0B6E75">${_badge(contratos.reduce((s,c)=>s+RCT_MES.filter(r=>r.contrato===c).reduce((a,r)=>a+r.total,0),0),'total')}</td>` : ''}
+        ${_rctSerie.sin_resp ? `<td style="text-align:center">${_badge(contratos.reduce((s,c)=>s+RCT_MES.filter(r=>r.contrato===c).reduce((a,r)=>a+r.sin_resp,0),0),'sin')}</td>` : ''}
+    </tr>`;
 }
 
 function buildRCTChart() {
