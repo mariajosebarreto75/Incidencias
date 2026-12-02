@@ -366,6 +366,57 @@ def indicadores():
         for r in conf_rows
     ]
 
+    # ── Reportes por mes por contrato (para gráfico de líneas) ───────
+    rmes_q = db.session.query(
+        ReporteOperacional.contrato,
+        extract("year",  ReporteOperacional.fecha_reporte).label("anio"),
+        extract("month", ReporteOperacional.fecha_reporte).label("mes"),
+        func.count(ReporteOperacional.id).label("total"),
+        func.sum(func.cast(ReporteOperacional.estado == "Abierto", db.Integer)).label("sin_resp"),
+    )
+    if extra:
+        rmes_q = rmes_q.filter(*extra)
+    rmes_rows = rmes_q.group_by(
+        ReporteOperacional.contrato,
+        extract("year",  ReporteOperacional.fecha_reporte),
+        extract("month", ReporteOperacional.fecha_reporte),
+    ).order_by(
+        extract("year",  ReporteOperacional.fecha_reporte),
+        extract("month", ReporteOperacional.fecha_reporte),
+    ).all()
+    reportes_por_mes = [
+        {
+            "contrato": r.contrato or "—",
+            "periodo":  f"{int(r.anio)}-{int(r.mes):02d}",
+            "total":    int(r.total or 0),
+            "sin_resp": int(r.sin_resp or 0),
+        }
+        for r in rmes_rows if r.anio and r.mes
+    ]
+
+    # ── Reportes por día por contrato ────────────────────────────
+    rdia_q = db.session.query(
+        ReporteOperacional.contrato,
+        ReporteOperacional.fecha_reporte,
+        func.count(ReporteOperacional.id).label("total"),
+        func.sum(func.cast(ReporteOperacional.estado == "Abierto", db.Integer)).label("sin_resp"),
+    )
+    if extra:
+        rdia_q = rdia_q.filter(*extra)
+    rdia_rows = rdia_q.group_by(
+        ReporteOperacional.contrato,
+        ReporteOperacional.fecha_reporte,
+    ).order_by(ReporteOperacional.fecha_reporte).all()
+    reportes_por_dia = [
+        {
+            "contrato": r.contrato or "—",
+            "periodo":  r.fecha_reporte.isoformat() if r.fecha_reporte else None,
+            "total":    int(r.total or 0),
+            "sin_resp": int(r.sin_resp or 0),
+        }
+        for r in rdia_rows if r.fecha_reporte
+    ]
+
     # ── Por tipo de incidencia ────────────────────────────────────
     tip_q = db.session.query(
         ReporteOperacional.tipo_incidencia,
@@ -578,6 +629,8 @@ def indicadores():
         todos_recursos=todos_recursos,
         contratos_data=contratos_data,
         contratos_conformidad=contratos_conformidad,
+        reportes_por_mes=reportes_por_mes,
+        reportes_por_dia=reportes_por_dia,
         tipos_data=tipos_data,
         acciones_data=acciones_data,
         acciones_por=acciones_por,

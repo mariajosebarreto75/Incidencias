@@ -1011,6 +1011,31 @@ function clearAllFilters() {
         </table>
       </div>
     </div>
+    <!-- Gráfico: reportes por contrato en el tiempo -->
+    <div class="chart-card" style="margin-top:20px">
+      <div class="chart-card-hdr" style="flex-wrap:wrap;gap:.5rem;">
+        <span class="chart-card-title">Reportes por contrato — en el tiempo</span>
+        <div style="display:flex;gap:.4rem;margin-left:auto;flex-wrap:wrap;" id="rctBtns">
+          <button id="rctBtnTotal" onclick="rctToggle('total')"
+            style="padding:.25rem .75rem;border-radius:6px;font-size:.72rem;font-weight:700;cursor:pointer;border:1px solid #0B6E75;background:#E0F2FE;color:#0B6E75;">
+            Total reportes
+          </button>
+          <button id="rctBtnSinResp" onclick="rctToggle('sin_resp')"
+            style="padding:.25rem .75rem;border-radius:6px;font-size:.72rem;font-weight:700;cursor:pointer;border:1px solid #DDE4EC;background:transparent;color:#8393AC;">
+            Sin respuesta
+          </button>
+          <button id="rctBtnMes" onclick="rctToggleAgrup('mes')"
+            style="padding:.25rem .75rem;border-radius:6px;font-size:.72rem;font-weight:700;cursor:pointer;border:1px solid #DDE4EC;background:transparent;color:#8393AC;">
+            <i class="bi bi-calendar3"></i> Por mes
+          </button>
+          <button id="rctBtnDia" onclick="rctToggleAgrup('dia')"
+            style="padding:.25rem .75rem;border-radius:6px;font-size:.72rem;font-weight:700;cursor:pointer;border:1px solid #DDE4EC;background:transparent;color:#8393AC;">
+            <i class="bi bi-calendar-day"></i> Por día
+          </button>
+        </div>
+      </div>
+      <div class="chart-wrap" style="height:360px"><canvas id="chartRCT"></canvas></div>
+    </div>
   </div><!-- /tab-contratos -->
 
 
@@ -1224,8 +1249,10 @@ function clearAllFilters() {
 <!-- ═══════════ SCRIPTS ═══════════ -->
 <script>
 // ─── DATA FROM FLASK ────────────────────────────────────────
-const CONTRATOS = {{ contratos_data | tojson }};
-const TIPOS     = {{ tipos_data | tojson }};
+const CONTRATOS    = {{ contratos_data | tojson }};
+const RCT_MES      = {{ reportes_por_mes | tojson }};
+const RCT_DIA      = {{ reportes_por_dia | tojson }};
+const TIPOS        = {{ tipos_data | tojson }};
 const ACCIONES  = {{ acciones_data | tojson }};
 const ACCIONES_POR = {{ acciones_por | tojson }};
 const EVOLUCION = {{ evolucion_data | tojson }};
@@ -1239,6 +1266,7 @@ function switchTab(id, btn){
   document.getElementById('tab-'+id).classList.add('active');
   btn.classList.add('active');
   if(id==='contratos'&&!chartContratosBuilt) buildContratosChart();
+  if(id==='contratos'&&!chartRCTBuilt) buildRCTChart();
   if(id==='desviaciones'&&!chartTiposBuilt) { buildTiposChart(); buildAccionesChart(); }
   if(id==='analisis'&&!chartEvolBuilt) buildEvolChart();
 }
@@ -1818,6 +1846,146 @@ function escHtml(s){ return s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>'
 
 // ─── INIT ────────────────────────────────────────────────────
 document.addEventListener('DOMContentLoaded', ()=>{});
+
+// ─── GRÁFICO: REPORTES POR CONTRATO EN EL TIEMPO ─────────────
+let chartRCT = null;
+let chartRCTBuilt = false;
+let _rctSerie  = { total: true, sin_resp: false };  // qué métricas mostrar
+let _rctAgrup  = 'mes';                              // 'mes' o 'dia'
+
+// Paleta de colores por contrato (cíclica)
+const RCT_PALETTE = ['#0B6E75','#D97706','#7C3AED','#059669','#DC2626','#0369A1','#92400E','#065F46','#9F1239','#374151'];
+
+function rctToggle(serie) {
+    const activas = Object.values(_rctSerie).filter(Boolean).length;
+    if (_rctSerie[serie] && activas === 1) return;
+    _rctSerie[serie] = !_rctSerie[serie];
+    _rctUpdateBtns();
+    _rctRender();
+}
+
+function rctToggleAgrup(agrup) {
+    _rctAgrup = agrup;
+    _rctUpdateBtns();
+    _rctRender();
+}
+
+function _rctUpdateBtns() {
+    const dim = false;
+    const btnT = document.getElementById('rctBtnTotal');
+    const btnS = document.getElementById('rctBtnSinResp');
+    const btnM = document.getElementById('rctBtnMes');
+    const btnD = document.getElementById('rctBtnDia');
+    if (!btnT) return;
+    btnT.style.background  = _rctSerie.total    ? '#E0F2FE'  : 'transparent';
+    btnT.style.color       = _rctSerie.total    ? '#0B6E75'  : '#8393AC';
+    btnT.style.borderColor = _rctSerie.total    ? '#0B6E75'  : '#DDE4EC';
+    btnS.style.background  = _rctSerie.sin_resp ? '#FEF3C7'  : 'transparent';
+    btnS.style.color       = _rctSerie.sin_resp ? '#D97706'  : '#8393AC';
+    btnS.style.borderColor = _rctSerie.sin_resp ? '#D97706'  : '#DDE4EC';
+    btnM.style.background  = _rctAgrup === 'mes' ? '#EDE9FE' : 'transparent';
+    btnM.style.color       = _rctAgrup === 'mes' ? '#7C3AED' : '#8393AC';
+    btnM.style.borderColor = _rctAgrup === 'mes' ? '#7C3AED' : '#DDE4EC';
+    btnD.style.background  = _rctAgrup === 'dia' ? '#EDE9FE' : 'transparent';
+    btnD.style.color       = _rctAgrup === 'dia' ? '#7C3AED' : '#8393AC';
+    btnD.style.borderColor = _rctAgrup === 'dia' ? '#7C3AED' : '#DDE4EC';
+}
+
+function _rctFmtLabel(periodo) {
+    if (!periodo) return '';
+    if (_rctAgrup === 'mes') {
+        // "2026-11" → "Nov 26"
+        const [y, m] = periodo.split('-');
+        const meses = ['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
+        return (meses[parseInt(m)-1] || m) + ' ' + String(y).slice(2);
+    }
+    // "2026-11-25" → "25-Nov"
+    const p = periodo.split('-');
+    const meses = ['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
+    return p[2] + '-' + (meses[parseInt(p[1])-1] || p[1]);
+}
+
+function _rctRender() {
+    const src = _rctAgrup === 'mes' ? RCT_MES : RCT_DIA;
+    if (!src || src.length === 0) {
+        if (chartRCT) { chartRCT.destroy(); chartRCT = null; }
+        return;
+    }
+    // Periodos únicos ordenados
+    const periodos = [...new Set(src.map(r => r.periodo))].sort();
+    // Contratos únicos
+    const contratos = [...new Set(src.map(r => r.contrato))].sort();
+    // Mapas: contrato → periodo → {total, sin_resp}
+    const mapData = {};
+    src.forEach(r => {
+        if (!mapData[r.contrato]) mapData[r.contrato] = {};
+        mapData[r.contrato][r.periodo] = { total: r.total, sin_resp: r.sin_resp };
+    });
+
+    const datasets = [];
+    contratos.forEach((c, ci) => {
+        const color = RCT_PALETTE[ci % RCT_PALETTE.length];
+        if (_rctSerie.total) {
+            datasets.push({
+                label: c + ' — Total',
+                data: periodos.map(p => (mapData[c] && mapData[c][p]) ? mapData[c][p].total : 0),
+                borderColor: color,
+                backgroundColor: color + '22',
+                fill: false, tension: 0.3,
+                pointRadius: 3, pointBackgroundColor: color,
+                borderWidth: 2,
+            });
+        }
+        if (_rctSerie.sin_resp) {
+            datasets.push({
+                label: c + ' — Sin resp.',
+                data: periodos.map(p => (mapData[c] && mapData[c][p]) ? mapData[c][p].sin_resp : 0),
+                borderColor: color,
+                backgroundColor: color + '11',
+                fill: false, tension: 0.3,
+                pointRadius: 3, pointBackgroundColor: color,
+                borderWidth: 2,
+                borderDash: [5, 3],
+            });
+        }
+    });
+
+    const ctx = document.getElementById('chartRCT').getContext('2d');
+    if (chartRCT) chartRCT.destroy();
+    chartRCT = new Chart(ctx, {
+        type: 'line',
+        data: { labels: periodos.map(_rctFmtLabel), datasets },
+        options: {
+            responsive: true, maintainAspectRatio: false,
+            plugins: {
+                legend: {
+                    display: true,
+                    position: 'bottom',
+                    labels: { color: '#101A2E', font: { size: 10 }, boxWidth: 14, padding: 8,
+                        filter: item => item.text.length < 60
+                    }
+                },
+                tooltip: {
+                    mode: 'index', intersect: false,
+                    callbacks: {
+                        title: items => _rctAgrup === 'mes' ? 'Mes: ' + items[0].label : 'Fecha: ' + items[0].label,
+                        label: c => ' ' + c.dataset.label + ': ' + c.parsed.y,
+                    }
+                }
+            },
+            scales: {
+                x: { grid: { color: '#F1F5F9' }, ticks: { color: '#5B6B84', font: { size: 10 }, maxRotation: 45 } },
+                y: { grid: { color: '#F1F5F9' }, ticks: { color: '#8393AC', font: { size: 10 } }, beginAtZero: true }
+            }
+        }
+    });
+}
+
+function buildRCTChart() {
+    chartRCTBuilt = true;
+    _rctUpdateBtns();
+    _rctRender();
+}
 
 // ─── NAV DRAWER ──────────────────────────────────────────────
 function indNavOpen()  { document.getElementById('indNavDrawer').classList.add('open');    document.getElementById('indNavOverlay').style.display='block'; }
