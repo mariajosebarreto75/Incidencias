@@ -1,0 +1,141 @@
+{% extends "excesos/base.html" %}
+{% block title %}Exceso #{{ exc.id }}{% endblock %}
+
+{% block content %}
+<div class="ev-page-header">
+  <div class="ev-page-title"><i class="bi bi-speedometer"></i> Exceso #{{ exc.id }} — {{ exc.vehiculo }}</div>
+  <div class="ev-page-sub">{{ exc.fecha.strftime('%d/%m/%Y') if exc.fecha }} · {{ exc.nombre_conductor or '' }} · {{ exc.contrato }}</div>
+  <div class="ev-page-actions">
+    <a href="{{ url_for('excesos.lista') }}" class="btn btn-secondary btn-sm">
+      <i class="bi bi-arrow-left"></i> Volver
+    </a>
+  </div>
+</div>
+
+<div class="ev-content">
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px;">
+
+    <!-- Info del exceso -->
+    <div class="ev-card">
+      <div class="ev-card-hdr"><i class="bi bi-info-circle-fill" style="color:var(--red);"></i><span class="ev-card-title">Información del evento</span></div>
+      <div style="padding:16px 18px;display:grid;grid-template-columns:1fr 1fr;gap:12px 20px;font-size:.84rem;">
+        {% macro fila(label, val) %}
+        <div>
+          <div style="font-size:.7rem;font-weight:700;color:var(--text-muted);text-transform:uppercase;letter-spacing:.4px;margin-bottom:2px;">{{ label }}</div>
+          <div style="font-weight:600;">{{ val or '—' }}</div>
+        </div>
+        {% endmacro %}
+        {{ fila('Sede', exc.sede) }}
+        {{ fila('Contrato', exc.contrato) }}
+        {{ fila('Proceso', exc.proceso) }}
+        {{ fila('Placa', exc.vehiculo) }}
+        {{ fila('Tipo vehículo', exc.tipo_vehiculo) }}
+        {{ fila('Conductor', exc.nombre_conductor) }}
+        {{ fila('Fecha', exc.fecha.strftime('%d/%m/%Y') if exc.fecha) }}
+        <div>
+          <div style="font-size:.7rem;font-weight:700;color:var(--text-muted);text-transform:uppercase;letter-spacing:.4px;margin-bottom:2px;">Velocidad máx.</div>
+          {% if exc.velocidad_max %}
+          <span class="vel-badge {% if exc.velocidad_max >= 100 %}vel-alto{% elif exc.velocidad_max >= 90 %}vel-medio{% else %}vel-bajo{% endif %}">
+            {{ exc.velocidad_max }} km/h
+          </span>
+          {% else %}—{% endif %}
+        </div>
+        {{ fila('Hora inicio', exc.hora_inicio.strftime('%H:%M:%S') if exc.hora_inicio) }}
+        {{ fila('Hora fin', exc.hora_fin.strftime('%H:%M:%S') if exc.hora_fin) }}
+        {{ fila('Duración', exc.duracion) }}
+        {{ fila('Posición GPS', exc.posicion) }}
+        {{ fila('Envío evidencia', exc.envio_evidencia) }}
+        {% if exc.obs %}
+        <div style="grid-column:1/-1;">
+          <div style="font-size:.7rem;font-weight:700;color:var(--text-muted);text-transform:uppercase;letter-spacing:.4px;margin-bottom:2px;">Observaciones</div>
+          <div style="font-weight:500;">{{ exc.obs }}</div>
+        </div>
+        {% endif %}
+        <div style="grid-column:1/-1;">
+          <div style="font-size:.7rem;font-weight:700;color:var(--text-muted);text-transform:uppercase;letter-spacing:.4px;margin-bottom:2px;">Acción sugerida</div>
+          <div style="font-weight:500;color:var(--amber);">{{ exc.accion_sugerida or '—' }}</div>
+        </div>
+        {{ fila('Registrado por', exc.creado_por) }}
+        {{ fila('Registrado en', exc.creado_en.strftime('%d/%m/%Y %H:%M') if exc.creado_en) }}
+      </div>
+    </div>
+
+    <!-- Acción del coordinador -->
+    <div>
+      <div class="ev-card" style="margin-bottom:16px;">
+        <div class="ev-card-hdr">
+          <i class="bi bi-clipboard-check-fill" style="color:{% if exc.accion_tomada %}#15803d{% else %}var(--red){% endif %};"></i>
+          <span class="ev-card-title">Acción tomada</span>
+          {% if exc.accion_tomada %}
+          <span class="badge badge-success" style="margin-left:auto;">Atendido</span>
+          {% else %}
+          <span class="badge badge-danger" style="margin-left:auto;">Pendiente</span>
+          {% endif %}
+        </div>
+        <div style="padding:16px 18px;">
+          {% if exc.accion_tomada %}
+          <div style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:8px;padding:12px 14px;margin-bottom:12px;">
+            <div style="font-size:.7rem;font-weight:700;color:#15803d;text-transform:uppercase;letter-spacing:.4px;margin-bottom:4px;">Acción registrada</div>
+            <div style="font-size:.88rem;font-weight:600;color:#14532d;">{{ exc.accion_tomada }}</div>
+          </div>
+          <div style="font-size:.75rem;color:var(--text-muted);">
+            Por <strong>{{ exc.atendido_por }}</strong>
+            {% if exc.atendido_en %} · {{ exc.atendido_en.strftime('%d/%m/%Y %H:%M') }}{% endif %}
+          </div>
+          {% if current_user.tiene_permiso('excesos.accion') %}
+          <div style="margin-top:12px;border-top:1px solid var(--border);padding-top:12px;">
+            <div style="font-size:.78rem;font-weight:600;color:var(--text-sub);margin-bottom:8px;">Actualizar acción:</div>
+          {% endif %}
+          {% endif %}
+          {% if current_user.tiene_permiso('excesos.accion') %}
+          <form method="post" action="{{ url_for('excesos.guardar_accion', id=exc.id) }}">
+            <div class="form-group">
+              {% if not exc.accion_tomada %}
+              <label class="form-label">Describir la acción tomada con el conductor:</label>
+              {% endif %}
+              <textarea name="accion_tomada" class="form-control" rows="4"
+                placeholder="Ej: Sensibilización con asistencia, llamado a descargos, compromiso firmado…"
+                required>{{ exc.accion_tomada or '' }}</textarea>
+            </div>
+            <button type="submit" class="btn btn-primary" style="width:100%;">
+              <i class="bi bi-check-circle-fill"></i>
+              {% if exc.accion_tomada %}Actualizar acción{% else %}Registrar acción{% endif %}
+            </button>
+          </form>
+          {% if exc.accion_tomada %}</div>{% endif %}
+          {% endif %}
+        </div>
+      </div>
+
+      {% if current_user.tiene_permiso('excesos.eliminar') %}
+      <div class="ev-card">
+        <div class="ev-card-hdr"><i class="bi bi-trash-fill" style="color:#b91c1c;"></i><span class="ev-card-title">Eliminar registro</span></div>
+        <div style="padding:14px 18px;">
+          <p style="font-size:.82rem;color:var(--text-sub);margin-bottom:12px;">Esta acción elimina el registro de forma permanente.</p>
+          <form method="post" action="{{ url_for('excesos.eliminar', id=exc.id) }}"
+                onsubmit="return confirm('¿Eliminar este exceso? Esta acción no se puede deshacer.')">
+            <button type="submit" class="btn btn-secondary btn-sm" style="border-color:#fca5a5;color:#b91c1c;">
+              <i class="bi bi-trash"></i> Eliminar
+            </button>
+          </form>
+        </div>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+// Redirigir al listar después de eliminar (fetch → redirect)
+document.querySelectorAll('form[action*="eliminar"]').forEach(f => {
+  f.addEventListener('submit', async e => {
+    e.preventDefault();
+    if (!confirm('¿Eliminar este exceso?')) return;
+    const r = await fetch(f.action, {method:'POST'});
+    if (r.ok) location.href = "{{ url_for('excesos.lista') }}";
+  });
+});
+</script>
+{% endblock %}

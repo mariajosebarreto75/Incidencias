@@ -1,0 +1,189 @@
+{% extends "excesos/base.html" %}
+{% block title %}Control Excesos de Velocidad{% endblock %}
+
+{% block content %}
+<div class="ev-page-header">
+  <div class="ev-page-title"><i class="bi bi-speedometer"></i> Control de Excesos de Velocidad</div>
+  <div class="ev-page-sub">Registros de excesos reportados · pendientes de acción: {{ total_sin }}</div>
+  <div class="ev-page-actions">
+    {% if current_user.tiene_permiso('excesos.reportar') %}
+    <a href="{{ url_for('excesos.nuevo') }}" class="btn btn-danger">
+      <i class="bi bi-plus-circle-fill"></i> Reportar exceso
+    </a>
+    {% endif %}
+  </div>
+</div>
+
+<div class="ev-content">
+
+  <!-- KPIs -->
+  <div class="ev-kpi-row">
+    <div class="ev-kpi">
+      <div class="ev-kpi-label">Pendientes acción</div>
+      <div class="ev-kpi-value" style="color:#DC2626;">{{ total_sin }}</div>
+    </div>
+    <div class="ev-kpi">
+      <div class="ev-kpi-label">Registros hoy</div>
+      <div class="ev-kpi-value" style="color:#D97706;">{{ total_hoy }}</div>
+    </div>
+    <div class="ev-kpi">
+      <div class="ev-kpi-label">Total en vista</div>
+      <div class="ev-kpi-value" style="color:#1A2E30;">{{ excesos.total }}</div>
+    </div>
+  </div>
+
+  <!-- Filtros -->
+  <div class="ev-card" style="margin-bottom:16px;">
+    <div class="ev-card-hdr"><i class="bi bi-funnel-fill" style="color:var(--red);"></i><span class="ev-card-title">Filtros</span></div>
+    <div style="padding:14px 18px;">
+      <form method="get" id="frmFiltros">
+        <div class="ev-filters">
+          <div>
+            <label class="form-label">Sede</label>
+            <select name="sede" class="form-control form-select" onchange="document.getElementById('frmFiltros').submit()">
+              <option value="">Todas</option>
+              {% for s in sedes %}
+              <option value="{{ s }}" {% if filtros.sede == s %}selected{% endif %}>{{ s }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div>
+            <label class="form-label">Contrato</label>
+            <select name="contrato" class="form-control form-select" onchange="document.getElementById('frmFiltros').submit()">
+              <option value="">Todos</option>
+              {% for c in contratos %}
+              <option value="{{ c }}" {% if filtros.contrato == c %}selected{% endif %}>{{ c }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div>
+            <label class="form-label">Placa</label>
+            <input type="text" name="vehiculo" value="{{ filtros.vehiculo }}" class="form-control" placeholder="Placa…" style="width:110px;">
+          </div>
+          <div>
+            <label class="form-label">Conductor</label>
+            <input type="text" name="conductor" value="{{ filtros.conductor }}" class="form-control" placeholder="Nombre…" style="width:170px;">
+          </div>
+          <div>
+            <label class="form-label">Estado</label>
+            <select name="estado" class="form-control form-select" onchange="document.getElementById('frmFiltros').submit()">
+              <option value="" {% if not filtros.estado %}selected{% endif %}>Todos</option>
+              <option value="sin_accion" {% if filtros.estado == 'sin_accion' %}selected{% endif %}>Sin acción</option>
+              <option value="con_accion" {% if filtros.estado == 'con_accion' %}selected{% endif %}>Con acción</option>
+            </select>
+          </div>
+          <div>
+            <label class="form-label">Desde</label>
+            <input type="date" name="fecha_ini" value="{{ filtros.fecha_ini }}" class="form-control" style="width:150px;">
+          </div>
+          <div>
+            <label class="form-label">Hasta</label>
+            <input type="date" name="fecha_fin" value="{{ filtros.fecha_fin }}" class="form-control" style="width:150px;">
+          </div>
+          <div style="align-self:flex-end;display:flex;gap:6px;">
+            <button type="submit" class="btn btn-danger btn-sm"><i class="bi bi-search"></i> Buscar</button>
+            <a href="{{ url_for('excesos.lista') }}" class="btn btn-secondary btn-sm"><i class="bi bi-x-lg"></i></a>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Tabla -->
+  <div class="ev-card">
+    <div class="ev-card-hdr">
+      <i class="bi bi-table" style="color:var(--red);"></i>
+      <span class="ev-card-title">Registros ({{ excesos.total }})</span>
+      <span style="margin-left:auto;font-size:.75rem;color:var(--text-muted);">
+        Página {{ excesos.page }} / {{ excesos.pages }}
+      </span>
+    </div>
+    <div class="ev-table-wrap">
+      <table class="ev-table">
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Fecha</th>
+            <th>Sede</th>
+            <th>Contrato</th>
+            <th>Proceso</th>
+            <th>Placa</th>
+            <th>Tipo</th>
+            <th>Conductor</th>
+            <th>Vel. Máx.</th>
+            <th>Duración</th>
+            <th>Acción tomada</th>
+            <th>Acción sugerida</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+        {% for e in excesos.items %}
+        <tr>
+          <td style="color:var(--text-muted);font-size:.72rem;">{{ e.id }}</td>
+          <td style="white-space:nowrap;font-weight:600;">{{ e.fecha.strftime('%d/%m/%Y') if e.fecha }}</td>
+          <td><span style="font-weight:600;">{{ e.sede }}</span></td>
+          <td style="font-size:.78rem;max-width:160px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" title="{{ e.contrato }}">{{ e.contrato }}</td>
+          <td><span class="badge badge-info">{{ e.proceso or '—' }}</span></td>
+          <td><code style="background:#f3f4f6;padding:2px 6px;border-radius:4px;font-size:.8rem;">{{ e.vehiculo }}</code></td>
+          <td>
+            {% if e.tipo_vehiculo and 'moto' in e.tipo_vehiculo.lower() %}
+            <span class="badge badge-muted"><i class="bi bi-bicycle"></i> Moto</span>
+            {% elif e.tipo_vehiculo %}
+            <span class="badge badge-muted"><i class="bi bi-car-front-fill"></i> Carro</span>
+            {% endif %}
+          </td>
+          <td style="font-size:.8rem;">{{ e.nombre_conductor or '—' }}</td>
+          <td>
+            {% if e.velocidad_max %}
+            <span class="vel-badge {% if e.velocidad_max >= 100 %}vel-alto{% elif e.velocidad_max >= 90 %}vel-medio{% else %}vel-bajo{% endif %}">
+              {{ e.velocidad_max }} km/h
+            </span>
+            {% else %}—{% endif %}
+          </td>
+          <td style="font-size:.78rem;white-space:nowrap;">{{ e.duracion or '—' }}</td>
+          <td>
+            {% if e.accion_tomada %}
+            <span class="badge badge-success"><i class="bi bi-check-circle-fill"></i> Con acción</span>
+            {% else %}
+            <span class="badge badge-danger"><i class="bi bi-exclamation-circle-fill"></i> Pendiente</span>
+            {% endif %}
+          </td>
+          <td style="font-size:.76rem;color:var(--text-sub);max-width:140px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" title="{{ e.accion_sugerida or '' }}">
+            {{ e.accion_sugerida or '—' }}
+          </td>
+          <td>
+            <a href="{{ url_for('excesos.detalle', id=e.id) }}" class="btn btn-secondary btn-sm">
+              <i class="bi bi-eye"></i>
+            </a>
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="13" style="text-align:center;padding:32px;color:var(--text-muted);">Sin registros.</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Paginación -->
+    {% if excesos.pages > 1 %}
+    <div style="padding:14px 18px;display:flex;gap:6px;justify-content:center;border-top:1px solid var(--border);">
+      {% if excesos.has_prev %}
+      <a href="{{ url_for('excesos.lista', page=excesos.prev_num, **filtros) }}" class="btn btn-secondary btn-sm">
+        <i class="bi bi-chevron-left"></i>
+      </a>
+      {% endif %}
+      <span style="padding:4px 12px;font-size:.8rem;font-weight:600;color:var(--text-sub);">
+        {{ excesos.page }} / {{ excesos.pages }}
+      </span>
+      {% if excesos.has_next %}
+      <a href="{{ url_for('excesos.lista', page=excesos.next_num, **filtros) }}" class="btn btn-secondary btn-sm">
+        <i class="bi bi-chevron-right"></i>
+      </a>
+      {% endif %}
+    </div>
+    {% endif %}
+  </div>
+
+</div>
+{% endblock %}

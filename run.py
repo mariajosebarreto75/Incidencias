@@ -37,6 +37,7 @@ from app.models.parq_servicio import (ParqServicio, ParqServicioMaterial,  # noq
                                       ParqFactura, ParqFacturaItem, ParqFacturaConfig,
                                       ParqInsumo, ParqInsumoMov)
 from app.models.disponibilidad import DispSede, DispDia, DispCarga, DispAlias  # noqa: F401
+from app.models.exceso_velocidad import ExcesoVelocidad  # noqa: F401
 from app.routes.auth import auth
 from app.routes.dashboard import dashboard
 from app.routes.coordinador import coordinador
@@ -50,6 +51,7 @@ from app.routes.parqueadero  import parq_bp
 from app.routes.parq_servicios import parq_serv_bp
 from app.routes.parq_inventario import parq_inv_bp
 from app.routes.disponibilidad import disp_bp
+from app.routes.excesos import excesos_bp
 
 
 # Lock de Postgres para que, con gunicorn -w N, solo un worker arranque el
@@ -403,6 +405,7 @@ def create_app():
     app.register_blueprint(parq_serv_bp)
     app.register_blueprint(parq_inv_bp)
     app.register_blueprint(disp_bp)
+    app.register_blueprint(excesos_bp)
 
     # Seed tarifas por defecto (solo si la tabla está vacía)
     with app.app_context():

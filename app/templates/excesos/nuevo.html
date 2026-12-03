@@ -1,0 +1,132 @@
+{% extends "excesos/base.html" %}
+{% block title %}Reportar exceso{% endblock %}
+
+{% block content %}
+<div class="ev-page-header">
+  <div class="ev-page-title"><i class="bi bi-plus-circle-fill"></i> Reportar exceso de velocidad</div>
+  <div class="ev-page-sub">Complete los datos del evento registrado en el GPS</div>
+  <div class="ev-page-actions">
+    <a href="{{ url_for('excesos.lista') }}" class="btn btn-secondary btn-sm">
+      <i class="bi bi-arrow-left"></i> Cancelar
+    </a>
+  </div>
+</div>
+
+<div class="ev-content">
+<form method="post" action="{{ url_for('excesos.nuevo') }}">
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px;">
+
+    <!-- Datos del vehículo / evento -->
+    <div class="ev-card">
+      <div class="ev-card-hdr"><i class="bi bi-car-front-fill" style="color:var(--red);"></i><span class="ev-card-title">Vehículo y evento</span></div>
+      <div style="padding:16px 18px;">
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+          <div class="form-group">
+            <label class="form-label">Sede *</label>
+            <input type="text" name="sede" class="form-control" required placeholder="Ej: ESPINAL">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Contrato *</label>
+            <input type="text" name="contrato" class="form-control" required placeholder="Ej: 2258 - TOLIMA ORIENTE">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Proceso</label>
+            <input type="text" name="proceso" class="form-control" placeholder="Ej: MANTENIMIENTO">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Placa *</label>
+            <input type="text" name="vehiculo" class="form-control" required placeholder="Ej: NFV792" style="text-transform:uppercase;">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Tipo de vehículo</label>
+            <select name="tipo_vehiculo" class="form-control form-select">
+              <option value="">Seleccionar…</option>
+              <option value="Carro">Carro</option>
+              <option value="Moto">Moto</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Conductor</label>
+            <input type="text" name="nombre_conductor" class="form-control" placeholder="Nombre completo">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Fecha *</label>
+            <input type="date" name="fecha" class="form-control" required value="{{ today }}">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Velocidad máxima (km/h) *</label>
+            <input type="number" name="velocidad_max" class="form-control" required min="1" max="300">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Hora inicio</label>
+            <input type="datetime-local" name="hora_inicio" class="form-control">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Hora fin</label>
+            <input type="datetime-local" name="hora_fin" class="form-control">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Duración</label>
+            <input type="text" name="duracion" class="form-control" placeholder="Ej: 1min 30s">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Posición GPS</label>
+            <input type="text" name="posicion" class="form-control" placeholder="lat, lon">
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Envío de evidencia</label>
+          <input type="text" name="envio_evidencia" class="form-control" placeholder="Ej: Documento enviado a Guillermo">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Observaciones</label>
+          <textarea name="obs" class="form-control" rows="2" placeholder="Observaciones adicionales…"></textarea>
+        </div>
+      </div>
+    </div>
+
+    <!-- Acciones -->
+    <div class="ev-card">
+      <div class="ev-card-hdr"><i class="bi bi-clipboard-check-fill" style="color:var(--amber);"></i><span class="ev-card-title">Acciones</span></div>
+      <div style="padding:16px 18px;">
+        <div class="form-group">
+          <label class="form-label">Acción sugerida</label>
+          <select name="accion_sugerida" class="form-control form-select">
+            <option value="">Seleccionar…</option>
+            <option>Hacer recordatorio de funciones</option>
+            <option>Hacer sensibilizacion</option>
+            <option>Hacer compromiso</option>
+            <option>Solicitar proceso diciplinario</option>
+            <option>Proceso disciplinario en gestión</option>
+            <option>Emergencia riesgo publico</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Acción tomada (si ya se realizó)</label>
+          <textarea name="accion_tomada" class="form-control" rows="4"
+            placeholder="Describir la acción tomada con el conductor…"></textarea>
+        </div>
+        <div style="background:#fef3c7;border:1px solid #fde68a;border-radius:8px;padding:12px;margin-bottom:16px;font-size:.8rem;color:#92400e;">
+          <i class="bi bi-info-circle-fill"></i>
+          Si aún no se ha tomado acción, deje ese campo vacío. Los coordinadores podrán ingresarla desde el detalle del registro.
+        </div>
+        <button type="submit" class="btn btn-danger" style="width:100%;justify-content:center;">
+          <i class="bi bi-plus-circle-fill"></i> Registrar exceso
+        </button>
+      </div>
+    </div>
+
+  </div>
+</form>
+</div>
+{% endblock %}
+
+{% block extra_head %}
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  const today = new Date().toISOString().split('T')[0];
+  const f = document.querySelector('[name="fecha"]');
+  if (f && !f.value) f.value = today;
+});
+</script>
+{% endblock %}
