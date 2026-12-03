@@ -871,6 +871,71 @@
                         </div>
                     </div>
                 </div>
+
+                <!-- EXCESOS DE VELOCIDAD -->
+                <div>
+                    <div class="uu-mod-group-label">
+                        <span class="uu-mod-dot" style="background:#991b1b"></span>Control de Excesos de Velocidad
+                    </div>
+                    <div class="uu-mod-items">
+                        {%- set on = 'excesos.ver' in perms -%}
+                        <div class="uu-mod-row {% if not on %}off{% endif %}" id="mr-{{ u.id }}-excesos.ver">
+                            <label class="uu-toggle">
+                                <input type="checkbox" class="ptog-{{ u.id }}" data-permiso="excesos.ver"
+                                       {% if on %}checked{% endif %}
+                                       onchange="onToggle(this,{{ u.id }})">
+                                <span class="uu-toggle-slider"></span>
+                            </label>
+                            <div class="uu-mod-info">
+                                <div class="uu-mod-name">Ver excesos</div>
+                                <div class="uu-mod-desc">Acceder al listado y detalle de excesos de velocidad</div>
+                            </div>
+                            <span class="uu-vista-none">Misma vista para todos</span>
+                        </div>
+                        {%- set on = 'excesos.reportar' in perms -%}
+                        <div class="uu-mod-row {% if not on %}off{% endif %}" id="mr-{{ u.id }}-excesos.reportar">
+                            <label class="uu-toggle">
+                                <input type="checkbox" class="ptog-{{ u.id }}" data-permiso="excesos.reportar"
+                                       {% if on %}checked{% endif %}
+                                       onchange="onToggle(this,{{ u.id }})">
+                                <span class="uu-toggle-slider"></span>
+                            </label>
+                            <div class="uu-mod-info">
+                                <div class="uu-mod-name">Reportar excesos</div>
+                                <div class="uu-mod-desc">Registrar nuevos eventos de exceso de velocidad (NEO)</div>
+                            </div>
+                            <span class="uu-vista-none">Misma vista para todos</span>
+                        </div>
+                        {%- set on = 'excesos.accion' in perms -%}
+                        <div class="uu-mod-row {% if not on %}off{% endif %}" id="mr-{{ u.id }}-excesos.accion">
+                            <label class="uu-toggle">
+                                <input type="checkbox" class="ptog-{{ u.id }}" data-permiso="excesos.accion"
+                                       {% if on %}checked{% endif %}
+                                       onchange="onToggle(this,{{ u.id }})">
+                                <span class="uu-toggle-slider"></span>
+                            </label>
+                            <div class="uu-mod-info">
+                                <div class="uu-mod-name">Registrar acción tomada</div>
+                                <div class="uu-mod-desc">Ingresar y actualizar la acción tomada con el conductor (coordinadores)</div>
+                            </div>
+                            <span class="uu-vista-none">Misma vista para todos</span>
+                        </div>
+                        {%- set on = 'excesos.eliminar' in perms -%}
+                        <div class="uu-mod-row {% if not on %}off{% endif %}" id="mr-{{ u.id }}-excesos.eliminar">
+                            <label class="uu-toggle">
+                                <input type="checkbox" class="ptog-{{ u.id }}" data-permiso="excesos.eliminar"
+                                       {% if on %}checked{% endif %}
+                                       onchange="onToggle(this,{{ u.id }})">
+                                <span class="uu-toggle-slider"></span>
+                            </label>
+                            <div class="uu-mod-info">
+                                <div class="uu-mod-name">Eliminar registros</div>
+                                <div class="uu-mod-desc">Borrar excesos de velocidad del sistema</div>
+                            </div>
+                            <span class="uu-vista-none">Misma vista para todos</span>
+                        </div>
+                    </div>
+                </div>
             </div><!-- /mod-groups -->
 
             <div class="uu-panel-footer">
