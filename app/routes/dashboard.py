@@ -120,6 +120,15 @@ def director():
                                    "url": "https://plataforma.sistemagps.online/ui/map/objects",
                                    "ext": True, "desc": "Mapa de vehículos en vivo"}]})
 
+    if es_admin or u.tiene_permiso("excesos.ver"):
+        from flask import url_for as _uf
+        exc_links_d = [{"label": "Excesos registrados", "icon": "bi-speedometer",
+                        "url": _uf("excesos.lista"), "desc": "Listado y seguimiento de excesos de velocidad"}]
+        if es_admin or u.tiene_permiso("excesos.reportar"):
+            exc_links_d.append({"label": "Reportar exceso", "icon": "bi-plus-circle-fill",
+                                 "url": _uf("excesos.nuevo"), "desc": "Registrar nuevo evento de exceso"})
+        groups.append({"name": "Control de Excesos de Velocidad", "icon": "bi-speedometer2", "tint": "#991b1b", "links": exc_links_d})
+
     from datetime import datetime as _dt
     hoy = date.today()
     hora_real = _dt.now().hour
@@ -677,6 +686,15 @@ def dashboards_hub():
                               "desc": "Compromisos pendientes y atrasados"})
     if comp_items_g:
         groups.append({"name": "Compromisos", "icon": "bi-calendar-check", "tint": "#D97706", "links": comp_items_g})
+
+    if g.rol.lower() == "admin" or g.tiene_permiso("excesos.ver"):
+        exc_links_g = [{"label": "Excesos registrados", "icon": "bi-speedometer",
+                        "url": url_for("excesos.lista"), "desc": "Listado y seguimiento de excesos de velocidad"}]
+        if g.rol.lower() == "admin" or g.tiene_permiso("excesos.reportar"):
+            exc_links_g.append({"label": "Reportar exceso", "icon": "bi-plus-circle-fill",
+                                 "url": url_for("excesos.nuevo"), "desc": "Registrar nuevo evento de exceso"})
+        groups.append({"name": "Control de Excesos de Velocidad", "icon": "bi-speedometer2", "tint": "#991b1b", "links": exc_links_g})
+
     from datetime import date as _date, datetime as _dt
     _Rep = ReporteOperacional
     _HE  = HoraExtra

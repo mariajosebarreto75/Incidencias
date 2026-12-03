@@ -410,6 +410,14 @@ def home_neo():
                                "desc": "Chaparral, Espinal y Plan Diario NEO"})
         groups.append({"name": "Disponibilidad", "icon": "bi-activity", "tint": "#0B6E75", "links": disp_links})
 
+    if u.tiene_permiso("excesos.ver"):
+        exc_links = [{"label": "Excesos registrados", "icon": "bi-speedometer",
+                      "url": url_for("excesos.lista"), "desc": "Listado y seguimiento de excesos de velocidad"}]
+        if u.tiene_permiso("excesos.reportar"):
+            exc_links.append({"label": "Reportar exceso", "icon": "bi-plus-circle-fill",
+                              "url": url_for("excesos.nuevo"), "desc": "Registrar nuevo evento de exceso"})
+        groups.append({"name": "Control de Excesos de Velocidad", "icon": "bi-speedometer2", "tint": "#991b1b", "links": exc_links})
+
     # ── KPIs rápidos ──────────────────────────────────────────
     from datetime import date as _date
     hoy = _date.today()
@@ -1691,6 +1699,14 @@ def home_otros():
                                "url": url_for("disponibilidad.cargar"),
                                "desc": "Chaparral, Espinal y Plan Diario NEO"})
         groups.append({"name": "Disponibilidad", "icon": "bi-activity", "tint": "#0B6E75", "links": disp_links})
+
+    if u.tiene_permiso("excesos.ver"):
+        exc_links = [{"label": "Excesos registrados", "icon": "bi-speedometer",
+                      "url": url_for("excesos.lista"), "desc": "Listado y seguimiento de excesos de velocidad"}]
+        if u.tiene_permiso("excesos.reportar"):
+            exc_links.append({"label": "Reportar exceso", "icon": "bi-plus-circle-fill",
+                              "url": url_for("excesos.nuevo"), "desc": "Registrar nuevo evento de exceso"})
+        groups.append({"name": "Control de Excesos de Velocidad", "icon": "bi-speedometer2", "tint": "#991b1b", "links": exc_links})
 
     if not groups:
         groups.append({"name": "Sin módulos asignados", "icon": "bi-info-circle",

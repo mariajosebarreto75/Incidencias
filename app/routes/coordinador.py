@@ -244,6 +244,14 @@ def dashboard_coordinador():
             ],
         })
 
+    if es_admin or u.tiene_permiso("excesos.ver"):
+        exc_links_c = [{"label": "Excesos registrados", "icon": "bi-speedometer",
+                        "url": url_for("excesos.lista"), "desc": "Listado y seguimiento de excesos de velocidad"}]
+        if es_admin or u.tiene_permiso("excesos.reportar"):
+            exc_links_c.append({"label": "Reportar exceso", "icon": "bi-plus-circle-fill",
+                                 "url": url_for("excesos.nuevo"), "desc": "Registrar nuevo evento de exceso"})
+        groups.append({"name": "Control de Excesos de Velocidad", "icon": "bi-speedometer2", "tint": "#991b1b", "links": exc_links_c})
+
     from datetime import date as _date, datetime as _dt
     from app.models.hora_extra import HoraExtra as _HE
     from app.models.compromiso import Compromiso as _Comp
@@ -356,6 +364,14 @@ def dashboard_supervisor():
                  "ext": True, "desc": "Mapa de vehículos en vivo"},
             ],
         })
+
+    if u.tiene_permiso("excesos.ver"):
+        exc_links_s = [{"label": "Excesos registrados", "icon": "bi-speedometer",
+                        "url": url_for("excesos.lista"), "desc": "Listado y seguimiento de excesos de velocidad"}]
+        if u.tiene_permiso("excesos.reportar"):
+            exc_links_s.append({"label": "Reportar exceso", "icon": "bi-plus-circle-fill",
+                                 "url": url_for("excesos.nuevo"), "desc": "Registrar nuevo evento de exceso"})
+        groups.append({"name": "Control de Excesos de Velocidad", "icon": "bi-speedometer2", "tint": "#991b1b", "links": exc_links_s})
 
     from datetime import date as _date, datetime as _dt
     from app.models.hora_extra import HoraExtra as _HE
