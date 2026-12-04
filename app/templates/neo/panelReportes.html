@@ -104,7 +104,13 @@
                         Fecha del Reporte
                         <span class="badge-req ms-1">Requerido</span>
                     </label>
-                    <input type="date" id="fecha_reporte" class="form-control">
+                    <div style="display:flex;gap:6px;align-items:center;">
+                        <input type="date" id="fecha_reporte" class="form-control">
+                        <button type="button" onclick="cargarContratos()" title="Buscar contratos"
+                                style="flex-shrink:0;padding:0 12px;height:38px;border-radius:8px;border:1px solid #9CC9C5;background:#E3F3F2;color:#0B6E75;cursor:pointer;font-size:.88rem;">
+                            <i class="bi bi-search"></i>
+                        </button>
+                    </div>
                 </div>
 
                 <div class="col-md-5 rpt-field">

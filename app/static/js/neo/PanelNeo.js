@@ -231,11 +231,10 @@ async function cargarDatosOperativos() {
 // LISTENERS: FECHA, CONTRATO, RECURSO
 // =====================================
 
-// Escuchar tanto "change" como "input" para que funcione al escribir la fecha directamente
-document.getElementById("fecha_reporte")
-    .addEventListener("change", cargarContratos);
-document.getElementById("fecha_reporte")
-    .addEventListener("input", cargarContratos);
+// Escuchar change, input y blur para cubrir todos los casos del date picker
+["change", "input", "blur"].forEach(function(ev) {
+    document.getElementById("fecha_reporte").addEventListener(ev, cargarContratos);
+});
 
 document.getElementById("contrato")
     .addEventListener("change", cargarRecursos);
