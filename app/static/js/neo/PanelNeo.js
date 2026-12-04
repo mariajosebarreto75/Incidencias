@@ -74,7 +74,8 @@ function limpiarAlerta() {
 async function cargarContratos() {
     const fecha = document.getElementById("fecha_reporte").value;
     limpiarContrato();
-    if (!fecha) return;
+    // Validar que la fecha sea completa (formato YYYY-MM-DD con año de 4 dígitos)
+    if (!fecha || !/^\d{4}-\d{2}-\d{2}$/.test(fecha)) return;
 
     try {
         const resp   = await fetch("/neo/contratos-distribucion?fecha=" + fecha);
@@ -230,8 +231,11 @@ async function cargarDatosOperativos() {
 // LISTENERS: FECHA, CONTRATO, RECURSO
 // =====================================
 
+// Escuchar tanto "change" como "input" para que funcione al escribir la fecha directamente
 document.getElementById("fecha_reporte")
     .addEventListener("change", cargarContratos);
+document.getElementById("fecha_reporte")
+    .addEventListener("input", cargarContratos);
 
 document.getElementById("contrato")
     .addEventListener("change", cargarRecursos);
