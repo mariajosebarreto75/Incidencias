@@ -473,7 +473,11 @@ def indicadores():
         func.avg(
             extract("hour", ReporteOperacional.hora_inicio) * 60 +
             extract("minute", ReporteOperacional.hora_inicio)
-        ).label("avg_min_salida"),
+        ).label("avg_min_programada"),
+        func.avg(
+            extract("hour", ReporteOperacional.hora_fin) * 60 +
+            extract("minute", ReporteOperacional.hora_fin)
+        ).label("avg_min_real"),
     )
     if extra:
         det_q = det_q.filter(*extra)
@@ -486,20 +490,31 @@ def indicadores():
     ).all()
 
     from collections import defaultdict as _dd
+    def _min_to_hhmm(val):
+        if val is None:
+            return None
+        h, m = int(val // 60), int(val % 60)
+        return f"{h:02d}:{m:02d}"
+
     _det: dict = _dd(list)
     for r in det_rows:
-        avg_min = r.avg_min_salida
-        if avg_min is not None:
-            avg_h = int(avg_min // 60)
-            avg_m = int(avg_min % 60)
-            avg_hora = f"{avg_h:02d}:{avg_m:02d}"
-        else:
-            avg_hora = None
+        prog = r.avg_min_programada
+        real = r.avg_min_real
+        retraso = None
+        if prog is not None and real is not None:
+            diff = real - prog
+            if diff < 0:
+                diff += 1440  # cruce de medianoche
+            retraso_h = int(diff // 60)
+            retraso_m = int(diff % 60)
+            retraso = f"{retraso_h}:{retraso_m:02d}"
         _det[r.tipo_incidencia].append({
             "contrato": r.contrato,
             "casos": r.casos,
             "horas": round(float(r.horas or 0), 1),
-            "avg_hora": avg_hora,
+            "avg_programada": _min_to_hhmm(prog),
+            "avg_real": _min_to_hhmm(real),
+            "retraso": retraso,
         })
 
     top_contratos_por_tipo = {
