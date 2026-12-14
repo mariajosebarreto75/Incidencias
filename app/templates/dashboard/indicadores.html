@@ -1021,12 +1021,12 @@ function clearAllFilters() {
     <!-- TOP 5 REPORTES MÁS CRÍTICOS -->
     <div class="chart-card" style="margin-top:20px">
       <div class="chart-card-hdr">
-        <span class="chart-card-title"><i class="bi bi-exclamation-octagon-fill" style="color:var(--red);margin-right:6px"></i>Top 5 reportes más críticos</span>
+        <span class="chart-card-title"><i class="bi bi-exclamation-octagon-fill" style="color:var(--red);margin-right:6px"></i>Top 10 reportes más críticos</span>
         <span style="font-size:.7rem;color:var(--muted)">Mayor impacto económico · haz clic para ver detalle</span>
       </div>
       <div style="display:flex;flex-direction:column;gap:10px;margin-top:4px">
         {% for c in casos_criticos %}
-        {% set rank_colors = ['#b91c1c','#c2410c','#d97706','#0B6E75','#374B65'] %}
+        {% set rank_colors = ['#b91c1c','#c2410c','#d97706','#0B6E75','#374B65','#6B7280','#6B7280','#6B7280','#6B7280','#6B7280'] %}
         {% set rcolor = rank_colors[loop.index0] %}
         <div onclick="{% if c.idx >= 0 %}openCasoDrawer({{ c.idx }});switchTab('resumen',document.querySelectorAll('.tab-btn')[0]){% else %}alert('Reporte #{{ c.id }} fuera del rango visible. Filtra por fecha para verlo.'){% endif %}"
              style="display:flex;align-items:center;gap:12px;padding:12px 16px;border-radius:10px;border:1px solid {{ rcolor }}22;border-left:4px solid {{ rcolor }};background:#fafafa;cursor:pointer;transition:box-shadow .15s"

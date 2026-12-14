@@ -637,7 +637,7 @@ def indicadores():
     crit_rows = crit_q.filter(
         ReporteOperacional.afectacion_economica.isnot(None),
         ReporteOperacional.afectacion_economica > 0,
-    ).order_by(ReporteOperacional.afectacion_economica.desc()).limit(5).all()
+    ).order_by(ReporteOperacional.afectacion_economica.desc()).limit(10).all()
 
     # Buscar el índice en casos_atencion para abrir el drawer, o usar -1 si no está
     _id_to_idx = {c["id"]: c["idx"] for c in casos_atencion}
