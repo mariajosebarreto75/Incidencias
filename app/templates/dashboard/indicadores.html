@@ -1018,6 +1018,58 @@ function clearAllFilters() {
         </table>
       </div>
     </div>
+    <!-- TOP 5 REPORTES MÁS CRÍTICOS -->
+    <div class="chart-card" style="margin-top:20px">
+      <div class="chart-card-hdr">
+        <span class="chart-card-title"><i class="bi bi-exclamation-octagon-fill" style="color:var(--red);margin-right:6px"></i>Top 5 reportes más críticos</span>
+        <span style="font-size:.7rem;color:var(--muted)">Mayor impacto económico · haz clic para ver detalle</span>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:10px;margin-top:4px">
+        {% for c in casos_criticos %}
+        {% set rank_colors = ['#b91c1c','#c2410c','#d97706','#0B6E75','#374B65'] %}
+        {% set rcolor = rank_colors[loop.index0] %}
+        <div onclick="openCasoDrawer({{ c.idx }});switchTab('resumen',document.querySelectorAll('.tab-btn')[0])"
+             style="display:flex;align-items:center;gap:12px;padding:12px 16px;border-radius:10px;border:1px solid {{ rcolor }}22;border-left:4px solid {{ rcolor }};background:#fafafa;cursor:pointer;transition:box-shadow .15s"
+             onmouseover="this.style.boxShadow='0 2px 12px rgba(0,0,0,.1)'" onmouseout="this.style.boxShadow=''">
+          <!-- Número -->
+          <div style="width:28px;height:28px;border-radius:50%;background:{{ rcolor }};color:#fff;font-size:.78rem;font-weight:800;display:flex;align-items:center;justify-content:center;flex-shrink:0">{{ loop.index }}</div>
+          <!-- Info principal -->
+          <div style="flex:1;min-width:0">
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:3px">
+              <span style="font-size:.8rem;font-weight:700;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:280px">{{ c.contrato }}</span>
+              <span style="font-size:.7rem;color:var(--muted)">{{ c.fecha }}</span>
+              <span style="font-size:.7rem;font-weight:600;padding:1px 7px;border-radius:8px;background:{% if 'tard' in c.tipo|lower %}#fef2f2{% elif 'ruta' in c.tipo|lower %}#fffbeb{% else %}#f0f9ff{% endif %};color:{% if 'tard' in c.tipo|lower %}#b91c1c{% elif 'ruta' in c.tipo|lower %}#d97706{% else %}#0369a1{% endif %}">{{ c.tipo }}</span>
+            </div>
+            <div style="display:flex;gap:14px;flex-wrap:wrap;align-items:center">
+              <span style="font-size:.74rem;color:var(--ink2)"><i class="bi bi-person" style="margin-right:3px;color:var(--muted)"></i>{{ c.recurso }}</span>
+              <span style="font-size:.74rem;color:var(--muted)"><i class="bi bi-clock" style="margin-right:3px"></i>{{ c.horas }}h afectadas</span>
+              {% if c.accion == '—' %}
+              <span style="font-size:.7rem;font-weight:700;padding:1px 8px;border-radius:8px;background:var(--red-s);color:var(--red)"><i class="bi bi-x-circle me-1"></i>Sin acción</span>
+              {% else %}
+              <span style="font-size:.7rem;font-weight:600;padding:1px 8px;border-radius:8px;background:var(--cyan-soft);color:var(--cyan-dk)" title="{{ c.accion }}">{{ c.accion[:30] }}{% if c.accion|length > 30 %}…{% endif %}</span>
+              {% endif %}
+              {% if c.estado == 'Abierto' %}
+              <span style="font-size:.7rem;font-weight:700;padding:1px 8px;border-radius:8px;background:var(--amber-s);color:var(--amber)"><i class="bi bi-hourglass-split me-1"></i>Sin respuesta</span>
+              {% elif c.estado == 'Respondido' %}
+              <span style="font-size:.7rem;font-weight:600;padding:1px 8px;border-radius:8px;background:#EDE9FE;color:#7C3AED"><i class="bi bi-chat-left-text me-1"></i>Respondido</span>
+              {% else %}
+              <span style="font-size:.7rem;font-weight:600;padding:1px 8px;border-radius:8px;background:var(--green-s);color:var(--green)"><i class="bi bi-check2 me-1"></i>Cerrado</span>
+              {% endif %}
+            </div>
+          </div>
+          <!-- Impacto -->
+          <div style="text-align:right;flex-shrink:0">
+            <div style="font-family:'Manrope',sans-serif;font-size:1.1rem;font-weight:800;color:{{ rcolor }}">${{ "{:,.0f}".format(c.afectacion) }}</div>
+            <div style="font-size:.65rem;color:var(--muted);text-transform:uppercase;letter-spacing:.3px">impacto</div>
+          </div>
+          <i class="bi bi-chevron-right" style="color:var(--border);font-size:.8rem;flex-shrink:0"></i>
+        </div>
+        {% else %}
+        <div style="text-align:center;color:var(--muted);padding:20px;font-size:.82rem">Sin reportes con impacto económico</div>
+        {% endfor %}
+      </div>
+    </div>
+
   </div><!-- /tab-contratos -->
 
 

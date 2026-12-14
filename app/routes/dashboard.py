@@ -593,6 +593,7 @@ def indicadores():
 
     casos_atencion = [
         {
+            "idx": i,
             "id": r.id,
             "contrato": r.contrato,
             "fecha": r.fecha_reporte.strftime("%d/%m/%Y") if r.fecha_reporte else "",
@@ -626,8 +627,15 @@ def indicadores():
             # Evidencia de conformidad NEO
             "evidencia_conformidad": r.evidencia_conformidad or "",
         }
-        for r in reportes_rows
+        for i, r in enumerate(reportes_rows)
     ]
+
+    # Top 5 más críticos por afectación económica (con sus índices originales)
+    casos_criticos = sorted(
+        [c for c in casos_atencion if c["afectacion"] > 0],
+        key=lambda x: x["afectacion"],
+        reverse=True,
+    )[:5]
 
     # ── Recursos más reincidentes (top 8) ─────────────────────────
     rein_q = db.session.query(
@@ -720,6 +728,7 @@ def indicadores():
         acciones_por=acciones_por,
         evolucion_data=evolucion_data,
         casos_atencion=casos_atencion,
+        casos_criticos=casos_criticos,
         reincidentes=reincidentes,
         impacto_total=impacto_total,
         top_contratos_por_tipo=top_contratos_por_tipo,
