@@ -464,6 +464,49 @@ def indicadores():
         for r in tipos_rows
     ]
 
+    # ── Top 3 contratos por tipo (para filas expandibles) ─────────
+    det_q = db.session.query(
+        ReporteOperacional.tipo_incidencia,
+        ReporteOperacional.contrato,
+        func.count(ReporteOperacional.id).label("casos"),
+        func.sum(ReporteOperacional.horas_afectadas).label("horas"),
+        func.avg(
+            extract("hour", ReporteOperacional.hora_inicio) * 60 +
+            extract("minute", ReporteOperacional.hora_inicio)
+        ).label("avg_min_salida"),
+    )
+    if extra:
+        det_q = det_q.filter(*extra)
+    det_rows = det_q.filter(
+        ReporteOperacional.contrato.isnot(None),
+        ReporteOperacional.contrato != "",
+    ).group_by(
+        ReporteOperacional.tipo_incidencia,
+        ReporteOperacional.contrato,
+    ).all()
+
+    from collections import defaultdict as _dd
+    _det: dict = _dd(list)
+    for r in det_rows:
+        avg_min = r.avg_min_salida
+        if avg_min is not None:
+            avg_h = int(avg_min // 60)
+            avg_m = int(avg_min % 60)
+            avg_hora = f"{avg_h:02d}:{avg_m:02d}"
+        else:
+            avg_hora = None
+        _det[r.tipo_incidencia].append({
+            "contrato": r.contrato,
+            "casos": r.casos,
+            "horas": round(float(r.horas or 0), 1),
+            "avg_hora": avg_hora,
+        })
+
+    top_contratos_por_tipo = {
+        tipo: sorted(rows, key=lambda x: x["casos"], reverse=True)[:3]
+        for tipo, rows in _det.items()
+    }
+
     # ── Por acción tomada ─────────────────────────────────────────
     acc_q = db.session.query(
         ReporteOperacional.accion_a_tomar,
@@ -664,6 +707,7 @@ def indicadores():
         casos_atencion=casos_atencion,
         reincidentes=reincidentes,
         impacto_total=impacto_total,
+        top_contratos_por_tipo=top_contratos_por_tipo,
         filtros_activos=filtros_activos,
         fechas_disponibles=fechas_disponibles,
         anios_disponibles=anios_disponibles,

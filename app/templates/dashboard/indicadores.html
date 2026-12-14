@@ -1111,16 +1111,30 @@ function clearAllFilters() {
     <div class="chart-card">
       <div class="chart-card-hdr">
         <span class="chart-card-title">Detalle por tipo de desviación</span>
+        <span style="font-size:.7rem;color:var(--muted)">+ para ver top 3 contratos</span>
       </div>
       <div style="overflow-x:auto">
         <table class="ctr-table">
           <thead>
-            <tr><th>#</th><th>Tipo</th><th>Casos</th><th>% del total</th><th>Horas afectadas</th><th>Impacto económico</th></tr>
+            <tr>
+              <th style="width:36px"></th>
+              <th>#</th>
+              <th>Tipo</th>
+              <th>Casos</th>
+              <th>% del total</th>
+              <th>Horas afectadas</th>
+              <th>Impacto económico</th>
+            </tr>
           </thead>
           <tbody>
             {% set neo_total_val = stats.neo.total %}
             {% for t in tipos_data %}
+            {% set det = top_contratos_por_tipo.get(t.tipo, []) %}
+            {% set rid = 'tipoDet' ~ loop.index %}
             <tr onclick="document.getElementById('fTipo').value='{{ t.tipo }}';applyFilters();switchTab('resumen',document.querySelectorAll('.tab-btn')[0])" style="cursor:pointer">
+              <td onclick="event.stopPropagation();toggleTipoDet('{{ rid }}')" style="text-align:center;padding:4px">
+                <button id="btn{{ rid }}" style="width:22px;height:22px;border-radius:50%;border:1.5px solid var(--border);background:var(--surf2);color:var(--cyan);font-size:.85rem;font-weight:700;cursor:pointer;line-height:1;display:flex;align-items:center;justify-content:center;margin:auto;transition:all .15s">+</button>
+              </td>
               <td style="color:var(--muted)">{{ loop.index }}</td>
               <td><strong>{{ t.tipo }}</strong></td>
               <td>{{ t.casos }}</td>
@@ -1135,6 +1149,35 @@ function clearAllFilters() {
               <td>{{ t.horas }}h</td>
               <td>{% if t.afectacion > 0 %}<strong style="color:var(--red)">${{ "{:,.0f}".format(t.afectacion) }}</strong>{% else %}—{% endif %}</td>
             </tr>
+            <tr id="{{ rid }}" style="display:none">
+              <td colspan="7" style="padding:0;border-bottom:2px solid var(--cyan)">
+                <div style="background:#f0fdfa;padding:12px 20px 14px 52px">
+                  <div style="font-size:.65rem;font-weight:800;color:var(--cyan);text-transform:uppercase;letter-spacing:.6px;margin-bottom:8px">
+                    <i class="bi bi-building" style="margin-right:4px"></i>Top 3 contratos más afectados · {{ t.tipo }}
+                  </div>
+                  {% if det %}
+                  <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px">
+                    {% for c in det %}
+                    {% set c_colors = ['#b91c1c','#d97706','#0B6E75'] %}
+                    {% set cidx = loop.index0 %}
+                    <div style="background:#fff;border:1px solid {{ c_colors[cidx] }}33;border-left:3px solid {{ c_colors[cidx] }};border-radius:8px;padding:10px 12px">
+                      <div style="font-size:.7rem;font-weight:800;color:{{ c_colors[cidx] }};margin-bottom:5px">{{ loop.index }}º {{ c.contrato }}</div>
+                      <div style="display:flex;gap:12px;flex-wrap:wrap">
+                        <span style="font-size:.72rem;color:var(--ink2)"><strong>{{ c.casos }}</strong> <span style="color:var(--muted)">casos</span></span>
+                        <span style="font-size:.72rem;color:var(--ink2)"><strong>{{ c.horas }}h</strong> <span style="color:var(--muted)">afectadas</span></span>
+                        {% if c.avg_hora %}
+                        <span style="font-size:.72rem;color:var(--ink2)">Prom. salida: <strong>{{ c.avg_hora }}</strong></span>
+                        {% endif %}
+                      </div>
+                    </div>
+                    {% endfor %}
+                  </div>
+                  {% else %}
+                  <span style="font-size:.75rem;color:var(--muted)">Sin detalle por contrato</span>
+                  {% endif %}
+                </div>
+              </td>
+            </tr>
             {% endfor %}
           </tbody>
           <tfoot>
@@ -1142,7 +1185,7 @@ function clearAllFilters() {
             {% set t_horas = tipos_data | sum(attribute='horas') %}
             {% set t_afect = tipos_data | sum(attribute='afectacion') %}
             <tr style="background:var(--surf2);font-weight:700;border-top:2px solid var(--border)">
-              <td colspan="2" style="color:var(--muted);font-size:.75rem;text-transform:uppercase;letter-spacing:.4px">TOTAL</td>
+              <td colspan="3" style="color:var(--muted);font-size:.75rem;text-transform:uppercase;letter-spacing:.4px">TOTAL</td>
               <td>{{ t_casos }}</td>
               <td>100%</td>
               <td>{{ "%.1f"|format(t_horas) }}h</td>
@@ -1153,6 +1196,18 @@ function clearAllFilters() {
       </div>
     </div>
   </div><!-- /tab-desviaciones -->
+  <script>
+  function toggleTipoDet(id) {
+    const row = document.getElementById(id);
+    const btn = document.getElementById('btn' + id);
+    const open = row.style.display === 'none' || !row.style.display;
+    row.style.display = open ? '' : 'none';
+    btn.textContent = open ? '−' : '+';
+    btn.style.background = open ? 'var(--cyan)' : 'var(--surf2)';
+    btn.style.color = open ? '#fff' : 'var(--cyan)';
+    btn.style.borderColor = open ? 'var(--cyan)' : 'var(--border)';
+  }
+  </script>
 
 
 
