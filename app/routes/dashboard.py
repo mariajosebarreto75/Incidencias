@@ -194,7 +194,10 @@ def indicadores():
     f_conformidad = request.args.get("conformidad", "").strip()
     f_recurso     = request.args.get("recurso", "").strip()
     f_anio        = request.args.get("anio", "").strip()
-    f_mes         = request.args.get("mes", "").strip()
+    # Meses: uno o varios separados por coma ("10,11")
+    f_meses       = sorted({int(m) for m in request.args.get("mes", "").split(",")
+                            if m.strip().isdigit() and 1 <= int(m) <= 12})
+    f_mes         = ",".join(str(m) for m in f_meses)
     # Días: uno o varios separados por coma ("3,7,15")
     f_dias        = sorted({int(d) for d in request.args.get("dia", "").split(",")
                             if d.strip().isdigit() and 1 <= int(d) <= 31})
@@ -220,8 +223,8 @@ def indicadores():
             conds.append(ReporteOperacional.recurso == f_recurso)
         if f_anio:
             conds.append(extract("year", ReporteOperacional.fecha_reporte) == int(f_anio))
-        if f_mes:
-            conds.append(extract("month", ReporteOperacional.fecha_reporte) == int(f_mes))
+        if f_meses:
+            conds.append(extract("month", ReporteOperacional.fecha_reporte).in_(f_meses))
         dia_col = extract("day", ReporteOperacional.fecha_reporte)
         if f_semana:
             ini = (int(f_semana) - 1) * 7 + 1
@@ -610,6 +613,7 @@ def indicadores():
         "recurso": f_recurso,
         "anio": f_anio,
         "mes": f_mes,
+        "meses": f_meses,
         "dia": f_dia,
         "dias": f_dias,
         "semana": f_semana,

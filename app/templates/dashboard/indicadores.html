@@ -458,10 +458,11 @@ body{background:var(--bg);color:var(--ink);font-family:"Inter",system-ui,sans-se
         </select>
       </div>
       <div>
-        <label>Mes</label>
-        <select id="ddMes" onchange="ddCascadeMes()">
-          <option value="">Todos</option>
-        </select>
+        <label style="display:flex;justify-content:space-between;align-items:center">
+          <span>Mes <span id="ddMesesCount" style="text-transform:none;color:var(--cyan)"></span></span>
+          <a href="#" id="ddMesesLimpiar" onclick="ddMesesNinguno();return false" style="text-transform:none;font-weight:600;color:var(--cyan);text-decoration:none;display:none">Quitar</a>
+        </label>
+        <div id="ddMesesWrap" class="dd-dias"><span class="dd-hint" id="ddMesesHint">Elige un año</span></div>
       </div>
       <div>
         <label>Semana</label>
@@ -525,35 +526,54 @@ function semanaRango(anio, mes, sem) {
   const ini = (sem - 1) * 7 + 1;
   return ini > finMes ? null : [ini, Math.min(ini + 6, finMes)];
 }
-function diasDisponibles() {
+function diasDisponibles(mesOverride) {
   const anio = document.getElementById('ddAnio').value;
-  const mes  = document.getElementById('ddMes').value;
+  const mes  = mesOverride !== undefined ? mesOverride : (ddMesesMarcados().length === 1 ? String(ddMesesMarcados()[0]) : '');
   return (anio && mes && FECHAS[anio] && FECHAS[anio][mes]) ? FECHAS[anio][mes].slice().sort((a,b)=>a-b) : [];
+}
+
+function ddMesesMarcados() {
+  return [...document.querySelectorAll('#ddMesesWrap input:checked')].map(i => +i.value);
+}
+function ddMesesActualizar() {
+  const n = ddMesesMarcados().length;
+  document.getElementById('ddMesesCount').textContent = n ? `(${n})` : '';
+  document.getElementById('ddMesesLimpiar').style.display = n ? '' : 'none';
+  ddCascadeMes();
+}
+function ddMesesNinguno() {
+  document.querySelectorAll('#ddMesesWrap input:checked').forEach(i => { i.checked = false; });
+  ddMesesActualizar();
 }
 
 function ddCascadeAnio() {
   const anio = document.getElementById('ddAnio').value;
-  const selMes = document.getElementById('ddMes');
-  selMes.innerHTML = '<option value="">Todos</option>';
-  if (anio && FECHAS[anio]) {
-    Object.keys(FECHAS[anio]).sort((a,b)=>+a-+b).forEach(m => {
-      const opt = document.createElement('option');
-      opt.value = m;
-      opt.textContent = MESES_NOMBRES[+m] + ' (' + String(m).padStart(2,'0') + ')';
-      selMes.appendChild(opt);
-    });
+  const wrap = document.getElementById('ddMesesWrap');
+  const hint = document.getElementById('ddMesesHint');
+  if (!anio || !FECHAS[anio]) {
+    wrap.innerHTML = '<span class="dd-hint" id="ddMesesHint">Elige un año</span>';
+    ddCascadeMes();
+    return;
   }
+  const prevMarcados = new Set(ddMesesMarcados());
+  const mesesDisp = Object.keys(FECHAS[anio]).sort((a,b)=>+a-+b);
+  wrap.innerHTML = mesesDisp.map(m =>
+    `<label><input type="checkbox" value="${m}" ${prevMarcados.has(+m) ? 'checked' : ''} onchange="ddMesesActualizar()">` +
+    `<span class="dd-dia" style="width:auto;padding:0 6px;min-width:38px">${MESES_NOMBRES[+m]}</span></label>`
+  ).join('');
   ddCascadeMes();
 }
 
 function ddCascadeMes() {
   const anio = document.getElementById('ddAnio').value;
-  const mes  = document.getElementById('ddMes').value;
+  const meses = ddMesesMarcados();
+  // Para semanas y días solo funciona cuando hay exactamente 1 mes seleccionado
+  const mes = (meses.length === 1) ? String(meses[0]) : '';
   const selSem = document.getElementById('ddSemana');
   selSem.innerHTML = '<option value="">Todas</option>';
   selSem.disabled = !(anio && mes);
   if (anio && mes) {
-    const dias = diasDisponibles();
+    const dias = diasDisponibles(mes);
     for (let s = 1; s <= 5; s++) {
       const r = semanaRango(anio, mes, s);
       if (!r) break;
@@ -570,18 +590,21 @@ function ddCascadeMes() {
 
 function ddCascadeSemana() {
   const anio = document.getElementById('ddAnio').value;
-  const mes  = document.getElementById('ddMes').value;
+  const meses = ddMesesMarcados();
+  const mes = meses.length === 1 ? String(meses[0]) : '';
   const sem  = document.getElementById('ddSemana').value;
   const cont = document.getElementById('ddDias');
   // Conservar los días marcados que sigan siendo válidos
   const marcados = new Set(ddDiasMarcados());
   let dias = diasDisponibles();
-  if (sem) {
+  if (sem && mes) {
     const r = semanaRango(anio, mes, +sem);
     dias = dias.filter(d => d >= r[0] && d <= r[1]);
   }
   if (!anio || !mes) {
-    cont.innerHTML = '<span class="dd-hint">Elige un mes</span>';
+    cont.innerHTML = meses.length > 1
+      ? '<span class="dd-hint">Días disponibles con un solo mes seleccionado</span>'
+      : '<span class="dd-hint">Elige un mes</span>';
   } else if (!dias.length) {
     cont.innerHTML = '<span class="dd-hint">Sin reportes en este rango</span>';
   } else {
@@ -605,26 +628,28 @@ function ddDiasNinguno() {
   ddDiasActualizar();
 }
 
-function ddLabel(anio, mes, semana, dias) {
+function ddLabel(anio, meses, semana, dias) {
   if (!anio) return 'Fecha';
   let label = anio;
-  if (mes) label += ' / ' + String(mes).padStart(2,'0');
-  if (semana) label += ' · Sem ' + semana;
+  if (meses.length === 1) label += ' / ' + MESES_NOMBRES[meses[0]];
+  else if (meses.length > 1) label += ' · ' + meses.map(m => MESES_NOMBRES[m]).join(', ');
+  if (semana && meses.length === 1) label += ' · Sem ' + semana;
   if (dias.length === 1) label += ' · día ' + String(dias[0]).padStart(2,'0');
   else if (dias.length > 1) label += ` · ${dias.length} días`;
   return label;
 }
 
 function ddApply() {
-  const anio = document.getElementById('ddAnio').value;
-  const mes  = document.getElementById('ddMes').value;
-  const sem  = mes ? document.getElementById('ddSemana').value : '';
-  const dias = mes ? ddDiasMarcados() : [];
+  const anio  = document.getElementById('ddAnio').value;
+  const meses = ddMesesMarcados();
+  const mesStr = meses.join(',');
+  const sem   = meses.length === 1 ? document.getElementById('ddSemana').value : '';
+  const dias  = meses.length === 1 ? ddDiasMarcados() : [];
   document.getElementById('fAnio').value   = anio;
-  document.getElementById('fMes').value    = mes;
+  document.getElementById('fMes').value    = mesStr;
   document.getElementById('fSemana').value = sem;
   document.getElementById('fDia').value    = dias.join(',');
-  document.getElementById('dateBtnLabel').textContent = ddLabel(anio, mes, sem, dias);
+  document.getElementById('dateBtnLabel').textContent = ddLabel(anio, meses, sem, dias);
   document.getElementById('dateDropdown').classList.remove('open');
   document.getElementById('dateBtnToggle').classList.remove('open');
   document.getElementById('filterBar').submit();
@@ -646,15 +671,17 @@ function clearAllFilters() {
 // Restaurar cascada si hay filtros de fecha al cargar
 (function initDateCascade() {
   const anio   = "{{ filtros_activos.anio }}";
-  const mes    = "{{ filtros_activos.mes }}";
+  const mesesActivos = {{ filtros_activos.meses | tojson }};
   const semana = "{{ filtros_activos.semana }}";
   const dias   = {{ filtros_activos.dias | tojson }};
   if (anio) {
+    document.getElementById('ddAnio').value = anio;
     ddCascadeAnio();
-    if (mes) {
-      document.getElementById('ddMes').value = mes;
-      ddCascadeMes();
-      if (semana) {
+    if (mesesActivos.length) {
+      // marcar los checkboxes de mes
+      document.querySelectorAll('#ddMesesWrap input').forEach(i => { i.checked = mesesActivos.includes(+i.value); });
+      ddMesesActualizar();
+      if (mesesActivos.length === 1 && semana) {
         document.getElementById('ddSemana').value = semana;
         ddCascadeSemana();
       }
@@ -662,7 +689,7 @@ function clearAllFilters() {
       ddDiasActualizar();
     }
   }
-  document.getElementById('dateBtnLabel').textContent = ddLabel(anio, mes, semana, mes ? ddDiasMarcados() : []);
+  document.getElementById('dateBtnLabel').textContent = ddLabel(anio, mesesActivos, semana, mesesActivos.length === 1 ? ddDiasMarcados() : []);
 })();
 </script>
 
