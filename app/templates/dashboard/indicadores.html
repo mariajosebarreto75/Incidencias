@@ -1165,8 +1165,10 @@ function clearAllFilters() {
                       <div style="display:flex;gap:12px;flex-wrap:wrap">
                         <span style="font-size:.72rem;color:var(--ink2)"><strong>{{ c.casos }}</strong> <span style="color:var(--muted)">casos</span></span>
                         <span style="font-size:.72rem;color:var(--ink2)"><strong>{{ c.horas }}h</strong> <span style="color:var(--muted)">afectadas</span></span>
-                        {% if c.avg_hora %}
-                        <span style="font-size:.72rem;color:var(--ink2)">Prom. salida: <strong>{{ c.avg_hora }}</strong></span>
+                        {% if 'tardi' in t.tipo|lower and c.avg_hora %}
+                        <span style="font-size:.72rem;color:var(--ink2)">Hora salida: <strong>{{ c.avg_hora }}</strong></span>
+                        {% elif c.casos > 0 %}
+                        <span style="font-size:.72rem;color:var(--ink2)">Prom/caso: <strong>{{ "%.1f"|format(c.horas / c.casos) }}h</strong></span>
                         {% endif %}
                       </div>
                     </div>
