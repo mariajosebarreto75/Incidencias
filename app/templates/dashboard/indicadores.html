@@ -1165,7 +1165,7 @@ function clearAllFilters() {
                       <div style="display:flex;gap:12px;flex-wrap:wrap">
                         <span style="font-size:.72rem;color:var(--ink2)"><strong>{{ c.casos }}</strong> <span style="color:var(--muted)">casos</span></span>
                         <span style="font-size:.72rem;color:var(--ink2)"><strong>{{ c.horas }}h</strong> <span style="color:var(--muted)">afectadas</span></span>
-                        {% if 'tardi' in t.tipo|lower %}
+                        {% if 'tard' in t.tipo|lower %}
                           {% if c.avg_programada %}
                           <span style="font-size:.72rem;color:var(--ink2)">Programada: <strong>{{ c.avg_programada }}</strong></span>
                           {% endif %}
