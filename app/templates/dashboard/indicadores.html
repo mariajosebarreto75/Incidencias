@@ -701,7 +701,6 @@ function clearAllFilters() {
     <button class="tab-btn active" onclick="switchTab('resumen',this)"><i class="bi bi-speedometer2"></i> Resumen</button>
     <button class="tab-btn" onclick="switchTab('contratos',this)"><i class="bi bi-building"></i> Contratos</button>
     <button class="tab-btn" onclick="switchTab('desviaciones',this)"><i class="bi bi-exclamation-triangle"></i> Desviaciones</button>
-    <button class="tab-btn" onclick="switchTab('analisis',this)"><i class="bi bi-graph-up"></i> Análisis</button>
   </nav>
 
   <!-- ══════════ TAB: RESUMEN ══════════ -->
@@ -1093,23 +1092,6 @@ function clearAllFilters() {
   </div><!-- /tab-desviaciones -->
 
 
-  <!-- ══════════ TAB: ANÁLISIS ══════════ -->
-  <div id="tab-analisis" class="tab-pane">
-    <!-- Evolución temporal -->
-    <div class="chart-card" style="margin-bottom:20px">
-      <div class="chart-card-hdr">
-        <span class="chart-card-title">Evolución mensual de desviaciones</span>
-        <div class="metric-toggle">
-          <button class="metric-btn active" onclick="switchMetric('casos',this)">Reportes</button>
-          <button class="metric-btn" onclick="switchMetric('horas',this)">Horas</button>
-          <button class="metric-btn" onclick="switchMetric('afectacion',this)">Impacto $</button>
-        </div>
-      </div>
-      <div class="chart-wrap" style="height:240px">
-        <canvas id="chartEvolucion"></canvas>
-      </div>
-    </div>
-  </div><!-- /tab-analisis -->
 
 </div><!-- /wrap -->
 
