@@ -441,12 +441,25 @@ def indicadores():
     tipos_rows = tip_q.group_by(ReporteOperacional.tipo_incidencia)\
         .order_by(func.count(ReporteOperacional.id).desc()).all()
 
+    # Contratos distintos afectados por cada tipo
+    contratos_por_tipo_q = db.session.query(
+        ReporteOperacional.tipo_incidencia,
+        func.count(func.distinct(ReporteOperacional.contrato)).label("n_contratos"),
+    )
+    if extra:
+        contratos_por_tipo_q = contratos_por_tipo_q.filter(*extra)
+    contratos_por_tipo = {
+        r.tipo_incidencia: r.n_contratos
+        for r in contratos_por_tipo_q.group_by(ReporteOperacional.tipo_incidencia).all()
+    }
+
     tipos_data = [
         {
             "tipo": r.tipo_incidencia,
             "casos": r.casos,
             "horas": round(float(r.horas or 0), 1),
             "afectacion": int(r.afectacion or 0),
+            "contratos": contratos_por_tipo.get(r.tipo_incidencia, 0),
         }
         for r in tipos_rows
     ]

@@ -1023,6 +1023,69 @@ function clearAllFilters() {
 
   <!-- ══════════ TAB: DESVIACIONES ══════════ -->
   <div id="tab-desviaciones" class="tab-pane">
+
+    <!-- PODIO: TOP 3 INCIDENCIAS QUE MÁS AFECTAN -->
+    {% if tipos_data %}
+    <div style="margin-bottom:18px;">
+      <div style="font-size:.7rem;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.6px;margin-bottom:10px;">
+        <i class="bi bi-trophy-fill" style="color:#D97706;margin-right:5px"></i>Incidencias que más afectan los contratos
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:12px;">
+        {% set podio_colors = ['#b91c1c','#d97706','#0B6E75'] %}
+        {% set podio_bg = ['#fef2f2','#fffbeb','#f0fdfa'] %}
+        {% set podio_icons = ['bi-1-circle-fill','bi-2-circle-fill','bi-3-circle-fill'] %}
+        {% set t_total_casos = tipos_data | sum(attribute='casos') %}
+        {% for t in tipos_data[:3] %}
+        {% set idx = loop.index0 %}
+        <div style="background:{{ podio_bg[idx] }};border:1.5px solid {{ podio_colors[idx] }}22;border-radius:14px;padding:14px 16px;position:relative;overflow:hidden;">
+          <div style="position:absolute;top:10px;right:12px;font-size:1.6rem;opacity:.08;font-weight:900;">{{ loop.index }}</div>
+          <div style="display:flex;align-items:center;gap:7px;margin-bottom:8px;">
+            <i class="bi {{ podio_icons[idx] }}" style="color:{{ podio_colors[idx] }};font-size:.95rem;"></i>
+            <span style="font-size:.72rem;font-weight:800;color:{{ podio_colors[idx] }};text-transform:uppercase;letter-spacing:.4px;">
+              #{{ loop.index }} Más impacto
+            </span>
+          </div>
+          <div style="font-size:.88rem;font-weight:700;color:var(--ink);margin-bottom:10px;line-height:1.3;">{{ t.tipo or '—' }}</div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">
+            <div style="background:white;border-radius:8px;padding:6px 8px;text-align:center;">
+              <div style="font-size:1.1rem;font-weight:800;color:{{ podio_colors[idx] }};">{{ t.casos }}</div>
+              <div style="font-size:.62rem;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.3px;">casos</div>
+            </div>
+            <div style="background:white;border-radius:8px;padding:6px 8px;text-align:center;">
+              <div style="font-size:1.1rem;font-weight:800;color:{{ podio_colors[idx] }};">{{ t.contratos }}</div>
+              <div style="font-size:.62rem;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.3px;">contratos</div>
+            </div>
+            <div style="background:white;border-radius:8px;padding:6px 8px;text-align:center;">
+              <div style="font-size:.95rem;font-weight:800;color:{{ podio_colors[idx] }};">{{ t.horas }}h</div>
+              <div style="font-size:.62rem;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.3px;">horas</div>
+            </div>
+            <div style="background:white;border-radius:8px;padding:6px 8px;text-align:center;">
+              <div style="font-size:.82rem;font-weight:800;color:{{ podio_colors[idx] }};">
+                {% if t.afectacion >= 1000000 %}${{ "%.1f"|format(t.afectacion/1000000) }}M
+                {% elif t.afectacion >= 1000 %}${{ "%.0f"|format(t.afectacion/1000) }}K
+                {% else %}${{ t.afectacion }}{% endif %}
+              </div>
+              <div style="font-size:.62rem;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.3px;">impacto</div>
+            </div>
+          </div>
+          <!-- barra de % de casos -->
+          {% if t_total_casos > 0 %}
+          {% set pct = ((t.casos / t_total_casos) * 100)|round(1) %}
+          <div style="margin-top:10px;">
+            <div style="display:flex;justify-content:space-between;font-size:.65rem;color:var(--muted);margin-bottom:3px;">
+              <span>% del total</span><span style="font-weight:700;color:{{ podio_colors[idx] }}">{{ pct }}%</span>
+            </div>
+            <div style="height:4px;background:#e5e7eb;border-radius:4px;">
+              <div style="height:4px;width:{{ pct }}%;background:{{ podio_colors[idx] }};border-radius:4px;"></div>
+            </div>
+          </div>
+          {% endif %}
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+    {% endif %}
+
     <div class="grid-2">
       <!-- Tipos de desviación -->
       <div class="chart-card">
