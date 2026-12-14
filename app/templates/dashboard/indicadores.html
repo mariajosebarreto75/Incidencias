@@ -1028,7 +1028,7 @@ function clearAllFilters() {
         {% for c in casos_criticos %}
         {% set rank_colors = ['#b91c1c','#c2410c','#d97706','#0B6E75','#374B65'] %}
         {% set rcolor = rank_colors[loop.index0] %}
-        <div onclick="openCasoDrawer({{ c.idx }});switchTab('resumen',document.querySelectorAll('.tab-btn')[0])"
+        <div onclick="{% if c.idx >= 0 %}openCasoDrawer({{ c.idx }});switchTab('resumen',document.querySelectorAll('.tab-btn')[0]){% else %}alert('Reporte #{{ c.id }} fuera del rango visible. Filtra por fecha para verlo.'){% endif %}"
              style="display:flex;align-items:center;gap:12px;padding:12px 16px;border-radius:10px;border:1px solid {{ rcolor }}22;border-left:4px solid {{ rcolor }};background:#fafafa;cursor:pointer;transition:box-shadow .15s"
              onmouseover="this.style.boxShadow='0 2px 12px rgba(0,0,0,.1)'" onmouseout="this.style.boxShadow=''">
           <!-- Número -->

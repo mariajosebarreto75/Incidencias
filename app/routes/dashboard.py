@@ -630,12 +630,32 @@ def indicadores():
         for i, r in enumerate(reportes_rows)
     ]
 
-    # Top 5 más críticos por afectación económica (con sus índices originales)
-    casos_criticos = sorted(
-        [c for c in casos_atencion if c["afectacion"] > 0],
-        key=lambda x: x["afectacion"],
-        reverse=True,
-    )[:5]
+    # Top 5 más críticos por afectación económica — query dedicada (sin límite de 200)
+    crit_q = db.session.query(ReporteOperacional)
+    if extra:
+        crit_q = crit_q.filter(*extra)
+    crit_rows = crit_q.filter(
+        ReporteOperacional.afectacion_economica.isnot(None),
+        ReporteOperacional.afectacion_economica > 0,
+    ).order_by(ReporteOperacional.afectacion_economica.desc()).limit(5).all()
+
+    # Buscar el índice en casos_atencion para abrir el drawer, o usar -1 si no está
+    _id_to_idx = {c["id"]: c["idx"] for c in casos_atencion}
+    casos_criticos = [
+        {
+            "idx": _id_to_idx.get(r.id, -1),
+            "id": r.id,
+            "contrato": r.contrato,
+            "fecha": r.fecha_reporte.strftime("%d/%m/%Y") if r.fecha_reporte else "",
+            "recurso": r.recurso or "—",
+            "tipo": r.tipo_incidencia,
+            "horas": round(r.horas_afectadas or 0, 1),
+            "afectacion": int(r.afectacion_economica or 0),
+            "accion": r.accion_a_tomar or "—",
+            "estado": r.estado,
+        }
+        for r in crit_rows
+    ]
 
     # ── Recursos más reincidentes (top 8) ─────────────────────────
     rein_q = db.session.query(
