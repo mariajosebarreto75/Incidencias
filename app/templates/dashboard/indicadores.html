@@ -774,18 +774,6 @@ function clearAllFilters() {
       </div>
     </div>
 
-    <!-- TENDENCIA PREOPERACIONALES -->
-    <div class="chart-card" style="padding:16px;margin-bottom:20px">
-      <div class="chart-card-hdr" style="margin-bottom:14px">
-        <span class="chart-card-title"><i class="bi bi-graph-up-arrow" style="color:var(--blue)"></i> Tendencia de Cumplimiento Preoperacionales</span>
-        <div style="display:flex;gap:4px">
-          <button class="acc-toggle active" id="indTrendDia" onclick="indSetTrend('dia')">Por Día</button>
-          <button class="acc-toggle" id="indTrendMes" onclick="indSetTrend('mes')">Por Mes</button>
-        </div>
-      </div>
-      <div style="position:relative;width:100%;height:340px"><canvas id="cLineInd"></canvas></div>
-    </div>
-
     <!-- CONFORMIDAD -->
     <div class="grid-2" style="margin-bottom:20px">
 
@@ -1739,9 +1727,10 @@ function aplicarFiltroTabla(){
 // ─── UTILS ──────────────────────────────────────────────────
 function escHtml(s){ return s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 
-// ─── TENDENCIA PREOPERACIONALES ─────────────────────────────
+// ─── TENDENCIA PREOPERACIONALES (eliminado) ──────────────────
 (function(){
   let _serie = [], _mode = 'dia', _chart = null;
+  if (!document.getElementById('cLineInd')) return; // canvas eliminado
 
   function _build(serie, mode){
     const ctx = document.getElementById('cLineInd');
