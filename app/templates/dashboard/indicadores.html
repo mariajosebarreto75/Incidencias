@@ -1210,7 +1210,7 @@ function clearAllFilters() {
   function toggleTipoDet(id) {
     const row = document.getElementById(id);
     const btn = document.getElementById('btn' + id);
-    const open = row.style.display === 'none' || !row.style.display;
+    const open = row.style.display === 'none';
     row.style.display = open ? '' : 'none';
     btn.textContent = open ? '−' : '+';
     btn.style.background = open ? 'var(--cyan)' : 'var(--surf2)';
