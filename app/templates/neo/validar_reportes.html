@@ -151,6 +151,29 @@
                     </div>
                 </div>
 
+                <div class="vr-fg">
+                    <label class="vr-flbl"><i class="bi bi-people"></i> Tipo cuadrilla</label>
+                    <div style="position:relative;" id="msCuadrillaWrap">
+                        <button type="button" id="msCuadrillaBtn" onclick="vrToggleMs('msCuadrilla')"
+                            style="width:100%;border:1.5px solid #e2e8f0;border-radius:8px;padding:5px 9px;font-size:.8rem;color:#1a2e35;background:#fff;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:6px;height:32px;text-align:left;min-width:140px;">
+                            <span id="msCuadrillaLabel" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">— Todas —</span>
+                            <i class="bi bi-chevron-down" style="font-size:.65rem;color:#8a9bb0;flex-shrink:0;"></i>
+                        </button>
+                        <div id="msCuadrillaDrop" style="display:none;position:absolute;top:calc(100% + 4px);left:0;z-index:2000;background:#fff;border:1.5px solid #e2e8f0;border-radius:10px;box-shadow:0 6px 20px rgba(0,0,0,.15);width:220px;padding:8px 0 6px;">
+                            <input type="text" placeholder="Buscar..." oninput="vrMsSearch(this,'msCuadrillaList')"
+                                style="display:block;width:calc(100% - 16px);margin:0 8px 6px;border:1px solid #e2e8f0;border-radius:6px;padding:4px 8px;font-size:.76rem;outline:none;">
+                            <div id="msCuadrillaList" style="max-height:220px;overflow-y:auto;">
+                                {% for tc in lista_cuadrillas %}
+                                <label style="display:flex;align-items:center;gap:8px;padding:5px 12px;cursor:pointer;font-size:.78rem;color:#1a2e35;">
+                                    <input type="checkbox" name="tipo_cuadrilla" value="{{ tc }}" {% if tc in filtros.cuadrillas %}checked{% endif %} style="accent-color:#0B6E75;width:14px;height:14px;flex-shrink:0;">
+                                    <span>{{ tc }}</span>
+                                </label>
+                                {% endfor %}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
                 <div class="vr-filtros-acciones">
                     <button type="submit" class="vr-btn-filtrar">
                         <i class="bi bi-search"></i> Filtrar
@@ -662,7 +685,7 @@ async function toggleReunion(btn) {
 }
 
 /* ── Multi-select helpers ── */
-var _vrDrops = ['msContrato','msRecurso'];
+var _vrDrops = ['msContrato','msRecurso','msCuadrilla'];
 
 function vrToggleMs(prefix) {
     var drop = document.getElementById(prefix + 'Drop');

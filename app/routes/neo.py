@@ -485,12 +485,13 @@ def validar_reportes():
     else:
         q = ReporteOperacional.query.filter_by(reportado_por=current_user.username)
 
-    fecha_ini     = request.args.get("fecha_ini", "").strip()
-    fecha_fin     = request.args.get("fecha_fin", "").strip()
-    fecha_rep_ini = request.args.get("fecha_rep_ini", "").strip()
-    fecha_rep_fin = request.args.get("fecha_rep_fin", "").strip()
-    recursos_f    = [v.strip() for v in request.args.getlist("recurso") if v.strip()]
-    contratos_f   = [v.strip() for v in request.args.getlist("contrato") if v.strip()]
+    fecha_ini       = request.args.get("fecha_ini", "").strip()
+    fecha_fin       = request.args.get("fecha_fin", "").strip()
+    fecha_rep_ini   = request.args.get("fecha_rep_ini", "").strip()
+    fecha_rep_fin   = request.args.get("fecha_rep_fin", "").strip()
+    recursos_f      = [v.strip() for v in request.args.getlist("recurso") if v.strip()]
+    contratos_f     = [v.strip() for v in request.args.getlist("contrato") if v.strip()]
+    cuadrillas_f    = [v.strip() for v in request.args.getlist("tipo_cuadrilla") if v.strip()]
 
     if fecha_ini:
         try:
@@ -521,6 +522,8 @@ def validar_reportes():
         q = q.filter(ReporteOperacional.recurso.in_(recursos_f))
     if contratos_f:
         q = q.filter(ReporteOperacional.contrato.in_(contratos_f))
+    if cuadrillas_f:
+        q = q.filter(ReporteOperacional.tipo_cuadrilla.in_(cuadrillas_f))
 
     reportes = q.order_by(ReporteOperacional.fecha_creado.desc()).all()
 
@@ -534,20 +537,23 @@ def validar_reportes():
 
     todos = (
         q_todos
-        .with_entities(ReporteOperacional.contrato, ReporteOperacional.recurso)
+        .with_entities(ReporteOperacional.contrato, ReporteOperacional.recurso,
+                       ReporteOperacional.tipo_cuadrilla)
         .distinct()
         .all()
     )
-    lista_contratos = sorted({r.contrato for r in todos if r.contrato})
-    lista_recursos  = sorted({r.recurso  for r in todos if r.recurso})
+    lista_contratos  = sorted({r.contrato        for r in todos if r.contrato})
+    lista_recursos   = sorted({r.recurso         for r in todos if r.recurso})
+    lista_cuadrillas = sorted({r.tipo_cuadrilla  for r in todos if r.tipo_cuadrilla})
 
     filtros = {
-        "fecha_ini":     fecha_ini,
-        "fecha_fin":     fecha_fin,
-        "fecha_rep_ini": fecha_rep_ini,
-        "fecha_rep_fin": fecha_rep_fin,
-        "recursos":      recursos_f,
-        "contratos":     contratos_f,
+        "fecha_ini":      fecha_ini,
+        "fecha_fin":      fecha_fin,
+        "fecha_rep_ini":  fecha_rep_ini,
+        "fecha_rep_fin":  fecha_rep_fin,
+        "recursos":       recursos_f,
+        "contratos":      contratos_f,
+        "cuadrillas":     cuadrillas_f,
     }
 
     kpis = {
@@ -563,6 +569,7 @@ def validar_reportes():
         reportes=reportes,
         lista_contratos=lista_contratos,
         lista_recursos=lista_recursos,
+        lista_cuadrillas=lista_cuadrillas,
         filtros=filtros,
         kpis=kpis,
     )

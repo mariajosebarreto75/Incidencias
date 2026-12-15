@@ -457,6 +457,7 @@ def panel_reportes():
     fcrea_fin_str      = request.args.get("fcrea_fin",      "").strip()
     recursos_filtro    = request.args.getlist("recurso")   # multi-select
     recursos_filtro    = [r.strip() for r in recursos_filtro if r.strip()]
+    cuadrillas_filtro  = [v.strip() for v in request.args.getlist("tipo_cuadrilla") if v.strip()]
 
     query = ReporteOperacional.query
     if lista_contratos:
@@ -496,16 +497,18 @@ def panel_reportes():
 
     if recursos_filtro:
         query = query.filter(ReporteOperacional.recurso.in_(recursos_filtro))
+    if cuadrillas_filtro:
+        query = query.filter(ReporteOperacional.tipo_cuadrilla.in_(cuadrillas_filtro))
 
-    # Recursos distintos del coordinador (para el select del filtro)
-    recursos_disponibles = (
-        db.session.query(ReporteOperacional.recurso)
+    # Recursos y cuadrillas distintos del coordinador (para los selects del filtro)
+    opciones_disp = (
+        db.session.query(ReporteOperacional.recurso, ReporteOperacional.tipo_cuadrilla)
         .filter(ReporteOperacional.contrato.in_(lista_contratos))
         .distinct()
-        .order_by(ReporteOperacional.recurso)
         .all()
     )
-    lista_recursos = [r[0] for r in recursos_disponibles if r[0]]
+    lista_recursos   = sorted({r[0] for r in opciones_disp if r[0]})
+    lista_cuadrillas = sorted({r[1] for r in opciones_disp if r[1]})
 
     reportes = query.order_by(ReporteOperacional.fecha_creado.desc()).all()
 
@@ -564,6 +567,7 @@ def panel_reportes():
         lista_contratos      = lista_contratos,
         contrato_activo      = contrato_filtro or "todos",
         lista_recursos       = lista_recursos,
+        lista_cuadrillas     = lista_cuadrillas,
         filtros = {
             "fecha_ini":   fecha_ini_str,
             "fecha_fin":   fecha_fin_str,
@@ -571,6 +575,7 @@ def panel_reportes():
             "fcrea_fin":   fcrea_fin_str,
             "recursos":    recursos_filtro,
             "contrato":    contrato_filtro,
+            "cuadrillas":  cuadrillas_filtro,
         }
     )
 

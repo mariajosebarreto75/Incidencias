@@ -245,6 +245,38 @@
                     </div>
                 </div>
 
+                <!-- Tipo cuadrilla dropdown -->
+                <div style="display:flex;flex-direction:column;gap:4px;position:relative;min-width:160px;flex:1;max-width:240px;" id="cuadDropWrap">
+                    <label class="vr-flbl" style="margin:0;"><i class="bi bi-people"></i> Tipo cuadrilla</label>
+                    <div id="cuadDropBtn" onclick="cuadToggle()"
+                         style="display:flex;align-items:center;justify-content:space-between;cursor:pointer;
+                                border:1px solid #cbd5e1;border-radius:7px;padding:6px 10px;background:#fff;
+                                font-size:.83rem;color:#334155;user-select:none;height:36px;">
+                        <span id="cuadDropLabel" style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">— Todas —</span>
+                        <i class="bi bi-chevron-down" id="cuadDropIco" style="font-size:.7rem;color:#94a3b8;margin-left:6px;flex-shrink:0;"></i>
+                    </div>
+                    <div id="cuadDropPanel"
+                         style="display:none;position:absolute;top:calc(100% + 4px);left:0;right:0;z-index:200;
+                                background:#fff;border:1px solid #cbd5e1;border-radius:8px;
+                                box-shadow:0 8px 24px rgba(0,0,0,.12);max-height:220px;overflow-y:auto;min-width:200px;">
+                        <div style="padding:6px 8px;border-bottom:1px solid #f1f5f9;position:sticky;top:0;background:#fff;">
+                            <input type="text" id="cuadSearch" placeholder="Buscar cuadrilla…" oninput="cuadFiltrar(this.value)"
+                                   style="width:100%;border:1px solid #e2e8f0;border-radius:5px;padding:4px 8px;font-size:.8rem;outline:none;">
+                        </div>
+                        <div id="cuadList" style="padding:4px 0;">
+                            {% for tc in lista_cuadrillas %}
+                            <label style="display:flex;align-items:center;gap:8px;padding:5px 12px;cursor:pointer;font-size:.83rem;color:#334155;transition:background .1s;"
+                                   onmouseover="this.style.background='#f8fafc'" onmouseout="this.style.background=''">
+                                <input type="checkbox" name="tipo_cuadrilla" value="{{ tc }}"
+                                       {% if tc in filtros.cuadrillas %}checked{% endif %}
+                                       onchange="cuadActLabel()" style="width:14px;height:14px;cursor:pointer;accent-color:#0B6E75;">
+                                {{ tc }}
+                            </label>
+                            {% endfor %}
+                        </div>
+                    </div>
+                </div>
+
                 <!-- Botones -->
                 <div style="display:flex;gap:6px;align-items:flex-end;padding-bottom:0;">
                     <button type="submit" class="vr-btn-filtrar"><i class="bi bi-search"></i> Filtrar</button>
@@ -540,6 +572,47 @@
 
     // Inicializar etiqueta con los ya seleccionados (al cargar con filtro activo)
     recActLabel();
+})();
+
+/* ── Dropdown multi-select tipo cuadrilla ── */
+(function () {
+    function cuadActLabel() {
+        const checks = document.querySelectorAll('#cuadList input[type=checkbox]:checked');
+        const lbl    = document.getElementById('cuadDropLabel');
+        if (!lbl) return;
+        if (checks.length === 0) lbl.textContent = '— Todas —';
+        else if (checks.length === 1) lbl.textContent = checks[0].value;
+        else lbl.textContent = checks.length + ' seleccionadas';
+    }
+    window.cuadActLabel = cuadActLabel;
+
+    window.cuadToggle = function () {
+        const panel = document.getElementById('cuadDropPanel');
+        const ico   = document.getElementById('cuadDropIco');
+        const open  = panel.style.display === 'block';
+        panel.style.display = open ? 'none' : 'block';
+        ico.className = open ? 'bi bi-chevron-down' : 'bi bi-chevron-up';
+        if (!open) document.getElementById('cuadSearch').focus();
+    };
+
+    window.cuadFiltrar = function (q) {
+        q = q.toLowerCase();
+        document.querySelectorAll('#cuadList label').forEach(lbl => {
+            lbl.style.display = lbl.textContent.toLowerCase().includes(q) ? '' : 'none';
+        });
+    };
+
+    document.addEventListener('click', function (e) {
+        const wrap = document.getElementById('cuadDropWrap');
+        if (wrap && !wrap.contains(e.target)) {
+            const panel = document.getElementById('cuadDropPanel');
+            const ico   = document.getElementById('cuadDropIco');
+            if (panel) panel.style.display = 'none';
+            if (ico)   ico.className = 'bi bi-chevron-down';
+        }
+    });
+
+    cuadActLabel();
 })();
 
 /* ── Exportar Excel ── */
