@@ -156,24 +156,7 @@
         </div>
     </div>
 
-    <!-- FILTRO POR CONTRATO -->
-    {% if lista_contratos|length > 1 %}
-    <div class="coor-contratos-bar mb-3">
-        <span class="coor-contratos-label"><i class="bi bi-file-earmark-text me-1"></i>Contrato:</span>
-        <div class="d-flex gap-2 flex-wrap">
-            <a href="{{ url_for('coordinador.panel_reportes') }}"
-               class="btn-contrato {% if contrato_activo == 'todos' %}active{% endif %}">Todos</a>
-            {% for c in lista_contratos %}
-            <a href="{{ url_for('coordinador.panel_reportes', contrato=c,
-                         fecha_ini=filtros.fecha_ini, fecha_fin=filtros.fecha_fin,
-                         recurso=filtros.recurso) }}"
-               class="btn-contrato {% if contrato_activo == c %}active{% endif %}" title="{{ c }}">
-                {{ c | truncate(30, true, '…') }}
-            </a>
-            {% endfor %}
-        </div>
-    </div>
-    {% elif lista_contratos|length == 1 %}
+    {% if lista_contratos|length == 1 %}
     <div class="coor-contrato-unico mb-3">
         <i class="bi bi-file-earmark-check-fill me-1"></i>Contrato: <strong>{{ lista_contratos[0] }}</strong>
     </div>
@@ -182,12 +165,22 @@
     <!-- FILTROS -->
     <div class="vr-filtros-panel">
         <form method="GET" action="{{ url_for('coordinador.panel_reportes') }}" class="vr-filtros-form" id="frmFiltros">
-            {% if contrato_activo != 'todos' %}
-            <input type="hidden" name="contrato" value="{{ contrato_activo }}">
-            {% endif %}
-
-            <!-- Una sola fila: grupos de fechas + recurso + botones -->
+            <!-- Una sola fila: grupos de fechas + contrato + recurso + cuadrilla + botones -->
             <div style="display:flex;align-items:flex-end;gap:10px;flex-wrap:wrap;">
+
+                {% if lista_contratos|length > 1 %}
+                <!-- Contrato select -->
+                <div style="display:flex;flex-direction:column;gap:4px;min-width:220px;flex:2;max-width:380px;">
+                    <label class="vr-flbl" style="margin:0;"><i class="bi bi-file-earmark-text"></i> Contrato</label>
+                    <select name="contrato" class="vr-finput" style="height:36px;padding:4px 8px;border-radius:7px;border:1px solid #cbd5e1;font-size:.83rem;color:#334155;background:#fff;">
+                        <option value="">— Todos —</option>
+                        {% for c in lista_contratos %}
+                        <option value="{{ c }}" {% if filtros.contrato == c %}selected{% endif %}>{{ c }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div style="width:1px;background:#e2e8f0;height:32px;align-self:flex-end;flex-shrink:0;"></div>
+                {% endif %}
 
                 <!-- Fecha reporte -->
                 <div style="display:flex;flex-direction:column;gap:4px;">
@@ -280,7 +273,7 @@
                 <!-- Botones -->
                 <div style="display:flex;gap:6px;align-items:flex-end;padding-bottom:0;">
                     <button type="submit" class="vr-btn-filtrar"><i class="bi bi-search"></i> Filtrar</button>
-                    <a href="{{ url_for('coordinador.panel_reportes', contrato=contrato_activo if contrato_activo != 'todos' else '') }}"
+                    <a href="{{ url_for('coordinador.panel_reportes') }}"
                        class="vr-btn-limpiar"><i class="bi bi-x-circle"></i> Limpiar</a>
                     <button type="button" class="vr-btn-filtrar" style="background:#166534;border-color:#166534;"
                             onclick="exportarExcel()"><i class="bi bi-file-earmark-excel"></i> Excel</button>
