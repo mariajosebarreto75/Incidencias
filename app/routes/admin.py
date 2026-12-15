@@ -2273,7 +2273,11 @@ _SEMAFORO_EXCLUIR_EXACTOS = {
 }
 
 def _filtrar_semaforo(contratos):
-    return [c for c in contratos if c.contrato.strip().lower() not in _SEMAFORO_EXCLUIR_EXACTOS]
+    return [
+        c for c in contratos
+        if c.contrato.strip().lower() not in _SEMAFORO_EXCLUIR_EXACTOS
+        and not c.contrato.strip().lower().startswith("administración -")
+    ]
 
 
 @admin_bp.route("/semaforo")
