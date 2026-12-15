@@ -1,4 +1,4 @@
-
+﻿
 import uuid
 import os
 import json
@@ -554,9 +554,9 @@ def panel_reportes():
 
     kpis = {
         "total":        len(reportes),
-        "pendientes":   sum(1 for r in reportes if r.conformidad_neo not in ("Conforme", "No conforme", "Consiliado") and r.estado != "Respondido"),
+        "pendientes":   sum(1 for r in reportes if r.conformidad_neo not in ("Conforme", "No conforme", "Conciliado") and r.estado != "Respondido"),
         "no_conformes": sum(1 for r in reportes if r.conformidad_neo == "No conforme"),
-        "conciliados":  sum(1 for r in reportes if r.conformidad_neo == "Consiliado"),
+        "conciliados":  sum(1 for r in reportes if r.conformidad_neo == "Conciliado"),
         "conformes":    sum(1 for r in reportes if r.conformidad_neo == "Conforme"),
     }
 
@@ -1056,10 +1056,10 @@ def apelar_no_conformidad(id):
             "mensaje": "Este reporte ya fue cerrado."
         }), 400
 
-    if reporte.conformidad_neo not in ("No conforme", "Consiliado"):
+    if reporte.conformidad_neo not in ("No conforme", "Conciliado"):
         return jsonify({
             "success": False,
-            "mensaje": "Solo se puede apelar cuando NEO calificó el reporte como No conforme o Consiliado."
+            "mensaje": "Solo se puede apelar cuando NEO calificó el reporte como No conforme o Conciliado."
         }), 400
 
     datos = request.get_json(silent=True) or {}
@@ -1143,8 +1143,8 @@ def subir_evidencia_coor():
 def guardar_consiliacion(id):
     reporte = ReporteOperacional.query.get_or_404(id)
 
-    if reporte.conformidad_neo != "Consiliado":
-        return jsonify({"ok": False, "error": "El reporte no está en estado Consiliado"}), 400
+    if reporte.conformidad_neo != "Conciliado":
+        return jsonify({"ok": False, "error": "El reporte no está en estado Conciliado"}), 400
 
     obs    = request.form.get("obs_consiliacion", "").strip()
     imagen = request.files.get("imagen")
@@ -1591,3 +1591,4 @@ def preoperacionales_placas():
         "pages":    (total + limit - 1) // limit,
         "estados":  estados_disponibles,
     })
+

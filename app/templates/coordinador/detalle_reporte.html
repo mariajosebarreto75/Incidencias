@@ -587,7 +587,7 @@
                                     <span class="badge-conf conforme">
                                         <i class="bi bi-check-circle-fill me-1"></i>Conforme
                                     </span>
-                                    {% elif reporte.conformidad_neo == 'Consiliado' %}
+                                    {% elif reporte.conformidad_neo == 'Conciliado' %}
                                     <span style="display:inline-flex;align-items:center;gap:5px;
                                                  background:#f3e8ff;color:#6d28d9;border:1px solid #c4b5fd;
                                                  border-radius:6px;padding:3px 10px;font-size:.8rem;font-weight:700;">
@@ -653,7 +653,7 @@
                     </div>
                     {% endif %}
 
-                    {% if reporte.conformidad_neo == 'Consiliado' %}
+                    {% if reporte.conformidad_neo == 'Conciliado' %}
                     <div class="row g-2 mt-2">
                         <div class="col-12"><hr class="my-2"></div>
 
@@ -765,4 +765,5 @@ async function guardarConsiliacion() {
 <script src="{{ url_for('static', filename='js/coordinador/detalle_reporte.js') }}"></script>
 
 {% endblock %}
+
 

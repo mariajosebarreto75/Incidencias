@@ -344,7 +344,7 @@
                                         <span class="badge-conf conforme">
                                             <i class="bi bi-check-circle-fill me-1"></i>Conforme
                                         </span>
-                                        {% elif reporte.conformidad_neo == 'Consiliado' %}
+                                        {% elif reporte.conformidad_neo == 'Conciliado' %}
                                         <span class="badge-conf" style="background:#f3e8ff;color:#6d28d9;border:1px solid #c4b5fd;">
                                             <i class="bi bi-shield-check me-1"></i>Conciliado
                                         </span>
@@ -372,7 +372,7 @@
                                 </button>
                                 {% if reporte.conformidad_neo == 'No conforme' %}
                                 <button class="btn btn-sm rounded-pill px-3 fw-semibold"
-                                        id="btnMarcarConsiliado"
+                                        id="btnMarcarConciliado"
                                         style="background:#7c3aed;color:#fff;border:none;font-size:.75rem;">
                                     <i class="bi bi-shield-check me-1"></i>Marcar Conciliado
                                 </button>
@@ -584,7 +584,7 @@
     });
 
     /* ---- Botón Marcar Conciliado (aparece solo cuando conformidad == No conforme) ---- */
-    const btnCons = document.getElementById("btnMarcarConsiliado");
+    const btnCons = document.getElementById("btnMarcarConciliado");
     if (btnCons) {
         btnCons.addEventListener("click", function () {
             if (!confirm("¿Confirma que este reporte fue conciliado con el coordinador?")) return;
@@ -592,7 +592,7 @@
             fetch("/neo/reporte/" + REPORTE_ID + "/validar", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ conformidad_neo: "Consiliado", observacion_conformidad: "" })
+                body: JSON.stringify({ conformidad_neo: "Conciliado", observacion_conformidad: "" })
             }).then(r => r.json()).then(function (data) {
                 if (data.ok) { location.reload(); }
                 else { alert(data.error || "Error al guardar."); btnCons.disabled = false; }
@@ -611,4 +611,5 @@
 </script>
 
 {% endblock %}
+
 

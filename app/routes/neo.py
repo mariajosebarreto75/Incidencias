@@ -1,4 +1,4 @@
-import os
+﻿import os
 import uuid
 
 from flask import (
@@ -558,10 +558,10 @@ def validar_reportes():
 
     kpis = {
         "total":        len(reportes),
-        "pendientes":   sum(1 for r in reportes if r.conformidad_neo not in ("Conforme", "No conforme", "Consiliado") and r.estado != "Respondido"),
+        "pendientes":   sum(1 for r in reportes if r.conformidad_neo not in ("Conforme", "No conforme", "Conciliado") and r.estado != "Respondido"),
         "no_conformes": sum(1 for r in reportes if r.conformidad_neo == "No conforme"),
         "conformes":    sum(1 for r in reportes if r.conformidad_neo == "Conforme"),
-        "consiliados":  sum(1 for r in reportes if r.conformidad_neo == "Consiliado"),
+        "Conciliados":  sum(1 for r in reportes if r.conformidad_neo == "Conciliado"),
     }
 
     return render_template(
@@ -647,7 +647,7 @@ def cerrar_masivo():
 
     if not ids:
         return jsonify({"ok": False, "error": "No se enviaron IDs"}), 400
-    if conformidad not in ("Conforme", "Consiliado"):
+    if conformidad not in ("Conforme", "Conciliado"):
         return jsonify({"ok": False, "error": "Conformidad inválida"}), 400
 
     try:
@@ -717,15 +717,15 @@ def validar_reporte(id):
     conformidad = (datos.get("conformidad_neo") or "").strip()
     obs = (datos.get("observacion_conformidad") or "").strip()
 
-    if conformidad not in ("Conforme", "No conforme", "Consiliado"):
+    if conformidad not in ("Conforme", "No conforme", "Conciliado"):
         return jsonify({"ok": False, "error": "Seleccione un valor de conformidad"}), 400
 
     reporte.conformidad_neo = conformidad
     reporte.observacion_conformidad = obs or None
     db.session.commit()
 
-    # Notificar al coordinador si es No conforme o Consiliado
-    if conformidad in ("No conforme", "Consiliado"):
+    # Notificar al coordinador si es No conforme o Conciliado
+    if conformidad in ("No conforme", "Conciliado"):
         for coor in coordinadores_de_contrato(reporte.contrato):
             crear_notificacion(coor, "no_conforme", reporte)
         db.session.commit()
@@ -1738,3 +1738,4 @@ def home_otros():
         groups=groups,
         kpi_tiles=[],
     )
+

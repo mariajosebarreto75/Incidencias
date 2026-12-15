@@ -66,7 +66,7 @@
                 <div class="card-body d-flex align-items-center gap-3 py-3 px-3">
                     <div class="d-flex align-items-center justify-content-center flex-shrink-0" style="width:40px;height:40px;border-radius:9px;background:#f3e8ff;font-size:1.1rem;color:#7c3aed;"><i class="bi bi-shield-check"></i></div>
                     <div>
-                        <div style="font-size:1.5rem;font-weight:800;color:#7c3aed;line-height:1;">{{ kpis.consiliados }}</div>
+                        <div style="font-size:1.5rem;font-weight:800;color:#7c3aed;line-height:1;">{{ kpis.Conciliados }}</div>
                         <div style="font-size:.68rem;color:#6c757d;font-weight:600;text-transform:uppercase;letter-spacing:.4px;">Conciliados</div>
                     </div>
                 </div>
@@ -209,10 +209,10 @@
             <i class="bi bi-x-circle-fill"></i> No conformes
             <span class="vr-tab-cnt" id="cnt-no-conforme">0</span>
         </button>
-        <button class="vr-tab" data-filtro="consiliado"
+        <button class="vr-tab" data-filtro="Conciliado"
                 style="background:rgba(109,40,217,.12);color:#6d28d9;border-color:rgba(109,40,217,.3)">
             <i class="bi bi-shield-check"></i> Conciliados
-            <span class="vr-tab-cnt" id="cnt-consiliado">0</span>
+            <span class="vr-tab-cnt" id="cnt-Conciliado">0</span>
         </button>
     </div>
 
@@ -271,8 +271,8 @@
                 {% for r in reportes %}
                 {% if r.conformidad_neo == 'No conforme' %}
                     {% set cat = 'no-conforme' %}
-                {% elif r.conformidad_neo == 'Consiliado' %}
-                    {% set cat = 'consiliado' %}
+                {% elif r.conformidad_neo == 'Conciliado' %}
+                    {% set cat = 'Conciliado' %}
                 {% elif r.conformidad_neo == 'Conforme' %}
                     {% set cat = 'conforme' %}
                 {% elif r.estado == 'Respondido' %}
@@ -309,7 +309,7 @@
                     <td class="vr-th-center">
                         {% if cat == 'no-conforme' %}
                             <span class="vr-badge-est no-conforme"><i class="bi bi-x-circle-fill"></i> No conforme</span>
-                        {% elif cat == 'consiliado' %}
+                        {% elif cat == 'Conciliado' %}
                             <span class="vr-badge-est" style="background:#f3e8ff;color:#6d28d9;"><i class="bi bi-shield-check"></i> Conciliado</span>
                         {% elif cat == 'conforme' %}
                             <span class="vr-badge-est conforme"><i class="bi bi-check-circle-fill"></i> Conforme</span>
@@ -373,7 +373,7 @@
             <select id="selectConformidadMasivo" style="width:100%;padding:8px 10px;border:1px solid #d1d5db;border-radius:6px;margin-top:4px;font-size:.88rem;">
                 <option value="">— Seleccionar —</option>
                 <option value="Conforme">Conforme</option>
-                <option value="Consiliado">Conciliado (Consiliado)</option>
+                <option value="Conciliado">Conciliado (Conciliado)</option>
             </select>
         </div>
         <div style="margin-bottom:20px;">
@@ -395,7 +395,7 @@
 
     /* ── Contadores por categoría ── */
     const filas = Array.from(document.querySelectorAll(".vr-fila"));
-    const cats  = ["todos","abierto","con-respuesta","conforme","no-conforme","consiliado"];
+    const cats  = ["todos","abierto","con-respuesta","conforme","no-conforme","Conciliado"];
     cats.forEach(c => {
         const el = document.getElementById("cnt-" + c);
         if (!el) return;
@@ -828,4 +828,5 @@ _vrDrops.forEach(function(prefix) {
 </script>
 
 {% endblock %}
+
 
