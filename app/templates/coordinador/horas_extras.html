@@ -795,9 +795,11 @@ let _rowIds = [];        // _rowIds[fila] = id de BD o null si es nueva
 let _modifiedRowSet = new Set(); // filas existentes que fueron modificadas por el usuario
 let _limpiarFilasNoGuardadasEnProximaCarga = false;
 
-// Captura filas que el usuario escribió pero no guardó (sin ID en BD)
-function _capturarFilasNoGuardadas() {
-    if (!hot) return [];
+// ── Persistencia de filas no guardadas en sessionStorage ─────────────────────
+const _SS_KEY = 'he_borrador_' + location.pathname;
+
+function _ssGuardarBorrador() {
+    if (!hot) return;
     const result = [];
     const n = hot.countRows();
     for (let r = 0; r < n; r++) {
@@ -806,14 +808,40 @@ function _capturarFilasNoGuardadas() {
         const tieneData = fila.some((v, ci) => ci !== C_TIPO && v !== null && v !== undefined && String(v).trim() !== "");
         if (tieneData) result.push(fila.slice());
     }
-    return result;
+    try {
+        if (result.length) sessionStorage.setItem(_SS_KEY, JSON.stringify(result));
+        else sessionStorage.removeItem(_SS_KEY);
+    } catch(e) {}
+}
+
+function _ssLeerBorrador() {
+    try { return JSON.parse(sessionStorage.getItem(_SS_KEY) || '[]'); } catch(e) { return []; }
+}
+
+function _ssBorrarBorrador() {
+    try { sessionStorage.removeItem(_SS_KEY); } catch(e) {}
+}
+
+// Captura filas no guardadas: primero del grid, si está vacío usa sessionStorage
+function _capturarFilasNoGuardadas() {
+    if (!hot) return _ssLeerBorrador();
+    const result = [];
+    const n = hot.countRows();
+    for (let r = 0; r < n; r++) {
+        if (_rowIds[r] !== null && _rowIds[r] !== undefined) continue;
+        const fila = hot.getDataAtRow(r);
+        const tieneData = fila.some((v, ci) => ci !== C_TIPO && v !== null && v !== undefined && String(v).trim() !== "");
+        if (tieneData) result.push(fila.slice());
+    }
+    // Si el grid está vacío pero hay borrador guardado, usarlo
+    return result.length ? result : _ssLeerBorrador();
 }
 
 // Recarga el grid. Preserva filas no guardadas salvo que _limpiarFilasNoGuardadasEnProximaCarga=true.
 function _loadGridConservando(filasSalvadas, ids, records) {
     const limpiar = _limpiarFilasNoGuardadasEnProximaCarga;
     _limpiarFilasNoGuardadasEnProximaCarga = false;
-    const noGuardadas = limpiar ? [] : _capturarFilasNoGuardadas();
+    const noGuardadas = limpiar ? (_ssBorrarBorrador(), []) : _capturarFilasNoGuardadas();
     _fullRegData    = filasSalvadas;
     _fullRegIds     = ids;
     _fullRegRecords = records;
@@ -1010,6 +1038,8 @@ function iniciarGrid() {
                     guardarRetroalimentacionReg(_rowIds[row], newVal);
                 }
             });
+            // Guardar borrador de filas no guardadas en sessionStorage
+            setTimeout(_ssGuardarBorrador, 0);
         },
         afterPaste: function(data, coords) {
             setTimeout(() => {
@@ -1019,6 +1049,7 @@ function iniciarGrid() {
                     if (ced.length >= 5) onCedulaCambia(r, ced);
                     if (cod) onConceptoCambia(r, cod);
                 }
+                _ssGuardarBorrador();
             }, 200);
         },
     });
@@ -1066,6 +1097,7 @@ function agregarFilas(n) {
 
 function limpiarGrid() {
     if (!confirm("¿Limpiar todas las filas?")) return;
+    _ssBorrarBorrador();
     hot.loadData(Array.from({length: hot.countRows()}, () => Array(N_COLS).fill("")));
     salariosPorFila = {};
 }
