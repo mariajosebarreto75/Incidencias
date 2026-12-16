@@ -2288,15 +2288,18 @@ async function exportarCorteCoor(id, nombre) {
         if (!Array.isArray(registros) || !registros.length) {
             mostrarToast("No hay registros en este corte", "warning"); return;
         }
-        const headers = ["Fecha Labor","Contrato","Recurso","Placa","Hrs Reportadas","Hora Inicio","Hora Fin","Cédula","Nombre","Concepto","Tipo HE","Hrs Compensadas","Autorización Supervisor","Justificación","Observación","Autorización NEO","Hrs Autorizadas","Estado"];
+        const headers = ["CONTRATO","FECHA LABOR","CÉDULA","NOMBRE","RECURSO","PLACA","ID CONCEPTO","# HORAS REPORTADAS","# HORAS COMPENSADAS","AUTORIZACIÓN SUPERVISOR","JUSTIFICACIÓN","OBSERVACIÓN","TIPO HE","VALOR EXTRA NÓMINA","VALOR EXTRA","AUTORIZACIÓN NEO","HORAS AUTORIZADAS","ESTADO NEO","OBS NEO"];
         const rows = registros.map(r => [
-            r.fecha_labor, r.contrato||"", r.recurso||"", r.placa||"",
-            r.horas_reportadas||0, r.hora_inicio||"", r.hora_fin||"",
-            r.cedula||"", r.nombre||"",
+            r.contrato||"", r.fecha_labor||"",
+            r.cedula||"", r.nombre||"", r.recurso||"", r.placa||"",
             (r.id_concepto||"").toString().padStart(2,"0"),
-            r.tipo_he||"", r.horas_compensadas||0, r.autorizacion_sup||"",
-            r.justificacion||"", r.observacion||"",
-            r.autorizacion_neo||"", r.horas_autorizadas||0, r.estado||""
+            r.horas_reportadas||0, r.horas_compensadas||0,
+            r.autorizacion_sup||"", r.justificacion||"", r.observacion||"",
+            r.tipo_he||"",
+            r.valor_extra_nomina != null ? r.valor_extra_nomina : "",
+            r.valor_extra != null ? r.valor_extra : "",
+            r.autorizacion_neo||"", r.horas_autorizadas||0, r.estado||"",
+            r.obs_neo||""
         ]);
         const wb = XLSX.utils.book_new();
         const ws = XLSX.utils.aoa_to_sheet([headers, ...rows]);
