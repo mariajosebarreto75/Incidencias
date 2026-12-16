@@ -493,8 +493,8 @@ def api_he_guardar():
         if not str(f.get("justificacion") or "").strip():     faltantes_be.append("Motivo Hora Extra")
         if admin_general and not str(f.get("observacion") or "").strip():
             faltantes_be.append("Observación")
-        hrs_rep_val = int(float(f.get("horas_reportadas") or 0))
-        hrs_comp_val = int(float(f.get("horas_compensadas") or 0))
+        hrs_rep_val = round(float(f.get("horas_reportadas") or 0), 2)
+        hrs_comp_val = round(float(f.get("horas_compensadas") or 0), 2)
         # Permitir 0 reportadas solo si hay horas compensadas (registro que se compensó)
         if hrs_rep_val <= 0 and hrs_comp_val <= 0:            faltantes_be.append("#Hrs Reportadas")
         if not f.get("fecha_labor"):                          faltantes_be.append("Fecha Labor")
@@ -537,8 +537,8 @@ def api_he_guardar():
             "recurso":           str(f.get("recurso") or "").strip(),
             "id_concepto":       concepto,
             "tipo_he":           tipo_he,
-            "horas_reportadas":  int(float(f.get("horas_reportadas")  or 0)),
-            "horas_compensadas": int(float(f.get("horas_compensadas") or 0)),
+            "horas_reportadas":  round(float(f.get("horas_reportadas")  or 0), 2),
+            "horas_compensadas": round(float(f.get("horas_compensadas") or 0), 2),
             "placa":             str(f.get("placa")       or "").strip(),
             "hora_inicio":       _hora(f.get("hora_inicio")),
             "hora_fin":          _hora(f.get("hora_fin")),
@@ -548,7 +548,7 @@ def api_he_guardar():
             "valor_extra_nomina":_num(f.get("valor_extra_nomina")),
             "valor_extra":       _num(f.get("valor_extra")),
             "autorizacion_neo":  auth_neo,
-            "horas_autorizadas": int(float(hrs_auth)) if hrs_auth not in (None, "") else None,
+            "horas_autorizadas": round(float(hrs_auth), 2) if hrs_auth not in (None, "") else None,
             "obs_neo":           str(f.get("obs_neo") or "").strip(),
             "estado":            estado,
             "reportado_por_id":  uid,
@@ -640,7 +640,7 @@ def api_he_guardar():
         # Actualizar registros compensados (0 reportadas → actualizar compensadas)
         for reg_obj, datos in actualizaciones_comp:
             _datos_antes = reg_obj.to_dict()
-            reg_obj.horas_compensadas = int(float(datos.get("horas_compensadas") or 0))
+            reg_obj.horas_compensadas = round(float(datos.get("horas_compensadas") or 0), 2)
             reg_obj.horas_reportadas  = 0
             if datos.get("observacion"):
                 reg_obj.observacion = str(datos["observacion"]).strip()
@@ -1183,7 +1183,7 @@ def api_he_validar(id):
 
     he.autorizacion_neo  = None if autorizacion == "PENDIENTE" else autorizacion
     if horas_auth is not None:
-        he.horas_autorizadas = int(float(horas_auth))
+        he.horas_autorizadas = round(float(horas_auth), 2)
     elif autorizacion == "PENDIENTE":
         he.horas_autorizadas = None          # celda borrada → limpiar
     else:

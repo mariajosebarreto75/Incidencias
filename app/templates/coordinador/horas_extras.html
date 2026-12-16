@@ -529,10 +529,10 @@ body { background:var(--c-bg); }
       <div class="he-form-row cols3">
         <div class="he-form-group"><label>Hora Inicio</label><input type="text" id="editHInicio" placeholder="HH:MM"></div>
         <div class="he-form-group"><label>Hora Fin</label><input type="text" id="editHFin" placeholder="HH:MM"></div>
-        <div class="he-form-group"><label>#Hrs Reportadas</label><input type="number" id="editHrs" min="0"></div>
+        <div class="he-form-group"><label>#Hrs Reportadas</label><input type="number" id="editHrs" min="0" step="0.5"></div>
       </div>
       <div class="he-form-row cols3">
-        <div class="he-form-group"><label>#Hrs Compensadas</label><input type="number" id="editComp" min="0"></div>
+        <div class="he-form-group"><label>#Hrs Compensadas</label><input type="number" id="editComp" min="0" step="0.5"></div>
         <div class="he-form-group" style="grid-column:span 2"><label>Autorización(supervisor)</label><input type="text" id="editSup" list="supList"></div>
       </div>
       <div class="he-form-row cols1">
@@ -1343,7 +1343,7 @@ async function guardarGrid() {
 
         const fecha = fechaParaBackend(row[C_FECHA]);
         const ced   = (row[C_CED] || "").trim();
-        const hrs   = parseInt(row[C_HRS]) || 0;
+        const hrs   = parseFloat(row[C_HRS]) || 0;
         // Si ni fecha, ni cédula, ni horas → fila vacía sin datos relevantes
         if (!fecha && !ced && hrs <= 0) continue;
 
@@ -1357,7 +1357,7 @@ async function guardarGrid() {
         for (const c of CAMPOS_OBL) {
             const v = row[c.idx];
             const vacio = (v === null || v === undefined || String(v).trim() === "");
-            const ceroHrs = (c.idx === C_HRS && (parseInt(v) || 0) <= 0);
+            const ceroHrs = (c.idx === C_HRS && (parseFloat(v) || 0) <= 0);
             if (vacio || ceroHrs) faltantes.push(c.nombre);
         }
         if (faltantes.length) {
@@ -1376,7 +1376,7 @@ async function guardarGrid() {
             hora_fin:          (row[C_HFIN]    || "").trim(),
             id_concepto:       (row[C_COD]     || "").trim(),
             horas_reportadas:  hrs,
-            horas_compensadas: parseInt(row[C_COMP]) || 0,
+            horas_compensadas: parseFloat(row[C_COMP]) || 0,
             autorizacion_sup:  (row[C_SUP]     || "").trim(),
             justificacion:     (row[C_JUST]    || "").trim(),
             observacion:       (row[C_OBS]     || "").trim(),
@@ -1902,8 +1902,8 @@ async function guardarEdicion() {
         id_concepto:      concepto,
         hora_inicio:      document.getElementById("editHInicio").value,
         hora_fin:         document.getElementById("editHFin").value,
-        horas_reportadas: parseInt(document.getElementById("editHrs").value) || 0,
-        horas_compensadas:parseInt(document.getElementById("editComp").value) || 0,
+        horas_reportadas: parseFloat(document.getElementById("editHrs").value) || 0,
+        horas_compensadas:parseFloat(document.getElementById("editComp").value) || 0,
         autorizacion_sup: document.getElementById("editSup").value,
         justificacion:    document.getElementById("editJust").value,
         observacion:      document.getElementById("editObs").value,

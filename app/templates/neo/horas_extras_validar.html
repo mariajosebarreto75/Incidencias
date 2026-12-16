@@ -1988,7 +1988,7 @@ function autoGuardar(row) {
     const obs    = (hot.getDataAtCell(row, C_OBSNEO) || "").trim();
     const estadoFinal = estado || "PENDIENTE";
 
-    const payload = { autorizacion_neo: estadoFinal, horas_autorizadas: (hrs !== "" && hrs != null) ? parseInt(hrs) : null, obs_neo: obs };
+    const payload = { autorizacion_neo: estadoFinal, horas_autorizadas: (hrs !== "" && hrs != null) ? parseFloat(hrs) : null, obs_neo: obs };
 
     // Persistir en localStorage INMEDIATAMENTE (antes del timer)
     _lsPendingSet(id, payload);
