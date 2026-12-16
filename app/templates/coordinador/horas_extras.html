@@ -2012,7 +2012,10 @@ function procesarImport(input) {
     reader.onload = async function(e) {
         const data = new Uint8Array(e.target.result);
         const wb   = XLSX.read(data, { type:"array", cellDates:true });
-        const ws   = wb.Sheets[wb.SheetNames[0]];
+        // Buscar hoja "Horas Extras" (o variantes); si no existe usar la primera
+        const _sheetName = wb.SheetNames.find(n => n.trim().toLowerCase().replace(/\s+/g,"") === "horasextras")
+                        || wb.SheetNames[0];
+        const ws   = wb.Sheets[_sheetName];
         const rows = XLSX.utils.sheet_to_json(ws, { header:1, defval:"" });
         if (!rows.length) { mostrarToast("Archivo vacío","warning"); return; }
 
