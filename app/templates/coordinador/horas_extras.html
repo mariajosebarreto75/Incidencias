@@ -2849,6 +2849,16 @@ function _applyAllFiltersCoor() {
     }
     // Filtrar registro
     if (hot && _fullRegData.length) {
+        // Preservar filas sin guardar (nuevas, con datos, que el usuario está editando)
+        const filasNoGuardadas = [];
+        const nActual = hot.countRows();
+        for (let r = 0; r < nActual; r++) {
+            if (_rowIds[r] !== null && _rowIds[r] !== undefined) continue; // ya guardada
+            const fila = hot.getDataAtRow(r);
+            const tieneData = fila.some((v, ci) => ci !== C_TIPO && v !== null && v !== undefined && String(v).trim() !== "");
+            if (tieneData) filasNoGuardadas.push(fila.slice());
+        }
+
         const fmap = _htRegFilters;
         const cols = Object.keys(fmap).map(Number);
         let pairs = _fullRegData.map((row, i) => [row, _fullRegIds[i], _fullRegRecords[i]]);
@@ -2871,10 +2881,15 @@ function _applyAllFiltersCoor() {
         const filasFiltradas = pairs.map(([r]) => r);
         const idsFiltrados   = pairs.map(([, id]) => id);
         const recsFiltrados  = pairs.map(([,, rec]) => rec);
-        // Mantener filas vacías al final para nuevas entradas
-        const filasVacias = Array.from({length: FILAS_EXTRA}, () => Array(N_COLS).fill(""));
-        _rowIds = [...idsFiltrados, ...Array(FILAS_EXTRA).fill(null)];
-        hot.loadData([...filasFiltradas, ...filasVacias]);
+        // Filas no guardadas van primero, luego vacías de relleno
+        const nExtra = Math.max(FILAS_EXTRA, filasNoGuardadas.length + 2);
+        const filasVacias = Array.from({length: nExtra - filasNoGuardadas.length}, () => Array(N_COLS).fill(""));
+        _rowIds = [
+            ...idsFiltrados,
+            ...Array(filasNoGuardadas.length).fill(null),
+            ...Array(filasVacias.length).fill(null)
+        ];
+        hot.loadData([...filasFiltradas, ...filasNoGuardadas, ...filasVacias]);
         setTimeout(() => _refreshFilterBtnsC(hot), 0);
         _actualizarKpisCoorReg(recsFiltrados);
     }
