@@ -2288,7 +2288,7 @@ async function exportarCorteCoor(id, nombre) {
         if (!Array.isArray(registros) || !registros.length) {
             mostrarToast("No hay registros en este corte", "warning"); return;
         }
-        const headers = ["CONTRATO","FECHA LABOR","CÉDULA","NOMBRE","RECURSO","PLACA","ID CONCEPTO","# HORAS REPORTADAS","# HORAS COMPENSADAS","AUTORIZACIÓN SUPERVISOR","JUSTIFICACIÓN","OBSERVACIÓN","TIPO HE","VALOR EXTRA NÓMINA","VALOR EXTRA","AUTORIZACIÓN NEO","HORAS AUTORIZADAS","ESTADO NEO","OBS NEO"];
+        const headers = ["CONTRATO","FECHA LABOR","CÉDULA","NOMBRE","RECURSO","PLACA","ID CONCEPTO","# HORAS REPORTADAS","# HORAS COMPENSADAS","AUTORIZACIÓN SUPERVISOR","JUSTIFICACIÓN","OBSERVACIÓN","TIPO HE","VALOR EXTRA NÓMINA","VALOR EXTRA","AUTORIZACIÓN NEO","HORAS AUTORIZADAS","ESTADO NEO","OBS NEO","RETROALIMENTACIÓN","REPORTADO POR"];
         const rows = registros.map(r => [
             r.contrato||"", r.fecha_labor||"",
             r.cedula||"", r.nombre||"", r.recurso||"", r.placa||"",
@@ -2299,7 +2299,7 @@ async function exportarCorteCoor(id, nombre) {
             r.valor_extra_nomina != null ? r.valor_extra_nomina : "",
             r.valor_extra != null ? r.valor_extra : "",
             r.autorizacion_neo||"", r.horas_autorizadas||0, r.estado||"",
-            r.obs_neo||""
+            r.obs_neo||"", r.retroalimentacion||"", r.reportado_por||""
         ]);
         const wb = XLSX.utils.book_new();
         const ws = XLSX.utils.aoa_to_sheet([headers, ...rows]);

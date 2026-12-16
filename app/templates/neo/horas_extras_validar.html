@@ -2116,7 +2116,8 @@ const HE_EXPORT_HEADERS = [
     "ID CONCEPTO","# HORAS REPORTADAS","# HORAS COMPENSADAS",
     "AUTORIZACIÓN SUPERVISOR","JUSTIFICACIÓN","OBSERVACIÓN",
     "TIPO HE","VALOR EXTRA NÓMINA","VALOR EXTRA",
-    "AUTORIZACIÓN NEO","HORAS AUTORIZADAS","ESTADO NEO","OBS NEO"
+    "AUTORIZACIÓN NEO","HORAS AUTORIZADAS","ESTADO NEO","OBS NEO",
+    "RETROALIMENTACIÓN","REPORTADO POR"
 ];
 
 function _fmtFechaExport(v) {
@@ -2153,6 +2154,8 @@ function _heRowDesdeRecord(r) {
         r.horas_autorizadas     ?? "",
         r.estado                || "",
         r.obs_neo               || "",
+        r.retroalimentacion     || "",
+        r.reportado_por         || "",
     ];
 }
 
