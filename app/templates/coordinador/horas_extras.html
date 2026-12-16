@@ -793,6 +793,39 @@ const FILAS_EXTRA = 20; // filas vacías al final para ingresar nuevos registros
 let hot = null, hotVal = null;
 let _rowIds = [];        // _rowIds[fila] = id de BD o null si es nueva
 let _modifiedRowSet = new Set(); // filas existentes que fueron modificadas por el usuario
+let _limpiarFilasNoGuardadasEnProximaCarga = false;
+
+// Captura filas que el usuario escribió pero no guardó (sin ID en BD)
+function _capturarFilasNoGuardadas() {
+    if (!hot) return [];
+    const result = [];
+    const n = hot.countRows();
+    for (let r = 0; r < n; r++) {
+        if (_rowIds[r] !== null && _rowIds[r] !== undefined) continue;
+        const fila = hot.getDataAtRow(r);
+        const tieneData = fila.some((v, ci) => ci !== C_TIPO && v !== null && v !== undefined && String(v).trim() !== "");
+        if (tieneData) result.push(fila.slice());
+    }
+    return result;
+}
+
+// Recarga el grid. Preserva filas no guardadas salvo que _limpiarFilasNoGuardadasEnProximaCarga=true.
+function _loadGridConservando(filasSalvadas, ids, records) {
+    const limpiar = _limpiarFilasNoGuardadasEnProximaCarga;
+    _limpiarFilasNoGuardadasEnProximaCarga = false;
+    const noGuardadas = limpiar ? [] : _capturarFilasNoGuardadas();
+    _fullRegData    = filasSalvadas;
+    _fullRegIds     = ids;
+    _fullRegRecords = records;
+    _htRegFilters   = {};
+    _regSortState   = null;
+    const nExtra = Math.max(FILAS_EXTRA, noGuardadas.length + 2);
+    const filasVacias = Array.from({length: nExtra - noGuardadas.length}, () => Array(N_COLS).fill(""));
+    _rowIds = [...ids, ...Array(noGuardadas.length).fill(null), ...Array(filasVacias.length).fill(null)];
+    _modifiedRowSet.clear();
+    hot.loadData([...filasSalvadas, ...noGuardadas, ...filasVacias]);
+    hot.render();
+}
 let _corteActualRegId = null; // ID del corte cargado en la grilla de registro
 let _currentValIds = [];
 let _fullValData = [], _fullValIds = [], _fullValRecords = [], _htValFilters = {};
@@ -1181,19 +1214,7 @@ async function cargarRegistrosCorteActual(corteId) {
         reg.retroalimentacion_por || "",
     ]);
 
-    // Fuente de verdad para filtros teal y KPIs
-    _fullRegData    = filasSalvadas;
-    _fullRegIds     = registros.map(r => r.id);
-    _fullRegRecords = registros;
-    _htRegFilters   = {};
-    _regSortState   = null;
-
-    // Cargar en hot: filas guardadas + filas vacías al final
-    const filasVacias = Array.from({length: FILAS_EXTRA}, () => Array(N_COLS).fill(""));
-    _rowIds = [..._fullRegIds, ...Array(FILAS_EXTRA).fill(null)];
-    _modifiedRowSet.clear();
-    hot.loadData([...filasSalvadas, ...filasVacias]);
-    hot.render();
+    _loadGridConservando(filasSalvadas, registros.map(r => r.id), registros);
 
     // Actualizar tarjetas con los datos del corte
     _actualizarKpisCoorReg(registros);
@@ -1243,18 +1264,8 @@ async function cargarRegistrosPorPeriodo(desde, hasta) {
         reg.retroalimentacion_por || "",
     ]);
 
-    _fullRegData    = filasSalvadas;
-    _fullRegIds     = registros.map(r => r.id);
-    _fullRegRecords = registros;
-    _htRegFilters   = {};
-    _regSortState   = null;
     _corteActualRegId = null;
-
-    const filasVacias = Array.from({length: FILAS_EXTRA}, () => Array(N_COLS).fill(""));
-    _rowIds = [..._fullRegIds, ...Array(FILAS_EXTRA).fill(null)];
-    _modifiedRowSet.clear();
-    hot.loadData([...filasSalvadas, ...filasVacias]);
-    hot.render();
+    _loadGridConservando(filasSalvadas, registros.map(r => r.id), registros);
     _actualizarKpisCoorReg(registros);
 
     const lbl = document.getElementById("lblRegistrosCorte");
@@ -1441,6 +1452,7 @@ async function guardarGrid() {
             ? `✓ ${totalGuardados} registro(s) enviados a su director para aprobación`
             : `✓ ${totalGuardados} registro(s) guardados/actualizados`, "success");
         salariosPorFila = {};
+        _limpiarFilasNoGuardadasEnProximaCarga = true;
         const _pp = _periodoActual();
         await cargarRegistrosPorPeriodo(_pp.ini, _pp.fin);
         cargarHistorial(); cargarKpis();
@@ -2849,16 +2861,7 @@ function _applyAllFiltersCoor() {
     }
     // Filtrar registro
     if (hot) {
-        // Preservar filas sin guardar (nuevas, con datos, que el usuario está editando)
-        const filasNoGuardadas = [];
-        const nActual = hot.countRows();
-        for (let r = 0; r < nActual; r++) {
-            if (_rowIds[r] !== null && _rowIds[r] !== undefined) continue; // ya guardada
-            const fila = hot.getDataAtRow(r);
-            const tieneData = fila.some((v, ci) => ci !== C_TIPO && v !== null && v !== undefined && String(v).trim() !== "");
-            if (tieneData) filasNoGuardadas.push(fila.slice());
-        }
-
+        const filasNoGuardadas = _capturarFilasNoGuardadas();
         const fmap = _htRegFilters;
         const cols = Object.keys(fmap).map(Number);
         let pairs = _fullRegData.map((row, i) => [row, _fullRegIds[i], _fullRegRecords[i]]);
