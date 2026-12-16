@@ -2848,7 +2848,7 @@ function _applyAllFiltersCoor() {
         _actualizarKpisCoor(pairs.map(([r]) => r));
     }
     // Filtrar registro
-    if (hot && _fullRegData.length) {
+    if (hot) {
         // Preservar filas sin guardar (nuevas, con datos, que el usuario está editando)
         const filasNoGuardadas = [];
         const nActual = hot.countRows();
