@@ -709,14 +709,14 @@ const C_FECHA=0, C_CED=1, C_NOM=2, C_REC=3, C_PLACA=4, C_HRS=5,
       C_HINICIO=6, C_HFIN=7, C_COD=8, C_TIPO=9,
       C_COMP=10, C_SUP=11, C_JUST=12, C_OBS=13,
       C_HAUTH_REG=14, C_NEOAUTH_REG=15, C_OBSNEO_REG=16, C_VALBY_REG=17, C_RETRO_REG=18;
-const N_COLS = 19;
+const N_COLS = 20;
 // Índices columnas validación (historial)
 // +1 por columna checkbox al inicio
 const V_CHK=0,
       V_FECHA=1, V_CED=2, V_NOM=3, V_REC=4, V_PLACA=5, V_HRS=6,
       V_COD=7, V_TIPO=8, V_COMP=9, V_SUP=10, V_JUST=11, V_OBS=12,
       V_ESTADO=13, V_HAUTH=14, V_NEOAUTH=15, V_OBSNEO=16,
-      V_RETRO=17, V_VALIDADO=18;
+      V_RETRO=17, V_VALIDADO=18, V_RETRO_POR=19;
 
 const _seleccionados = new Set(); // IDs seleccionados para borrar
 
@@ -906,7 +906,7 @@ function iniciarGrid() {
             "Placa","#Hrs Reportadas","Hora Inicio","Hora Fin",
             "Id Concepto","Tipo HE","#Hrs Compensadas",
             "Autorización(supervisor)","Justificación","Observación",
-            "Hrs Autorizadas (NEO)","Estado NEO","Obs NEO","Validado Por","Retroalimentación"
+            "Hrs Autorizadas (NEO)","Estado NEO","Obs NEO","Validado Por","Retroalimentación","Retroalimenta a:"
         ],
         columns: [
             { type:"date",         dateFormat:"DD/MM/YYYY", correctFormat:true },
@@ -928,8 +928,9 @@ function iniciarGrid() {
             { type:"text",         readOnly:true },    // 16 obs_neo
             { type:"text",         readOnly:true },    // 17 validado_por
             { type:"text" },                           // 18 retroalimentacion (editable solo si NEO validó)
+            { type:"text",         readOnly:true },    // 19 retroalimentacion_por
         ],
-        colWidths: [115,105,185,135, 90,105,90,90, 110,200,110, 175,175,175, 105,120,155,145,185],
+        colWidths: [115,105,185,135, 90,105,90,90, 110,200,110, 175,175,175, 105,120,155,145,185,165],
         fixedColumnsLeft: 0,
         rowHeights: 28,
         autoRowSize: false,
@@ -1177,6 +1178,7 @@ async function cargarRegistrosCorteActual(corteId) {
         _obsNeoReg(reg),
         reg.validado_por      || "",
         reg.retroalimentacion || "",
+        reg.retroalimentacion_por || "",
     ]);
 
     // Fuente de verdad para filtros teal y KPIs
@@ -1238,6 +1240,7 @@ async function cargarRegistrosPorPeriodo(desde, hasta) {
         _obsNeoReg(reg),
         reg.validado_por      || "",
         reg.retroalimentacion || "",
+        reg.retroalimentacion_por || "",
     ]);
 
     _fullRegData    = filasSalvadas;
@@ -1753,6 +1756,7 @@ async function cargarHistorial(corteId) {
             reg.obs_neo || "",                      // 16 V_OBSNEO
             reg.retroalimentacion || "",            // 17 V_RETRO
             reg.validado_por || "",                 // 18 V_VALIDADO
+            reg.retroalimentacion_por || "",        // 19 V_RETRO_POR
         ]);
         _htValFilters = {};
         _seleccionados.clear();
@@ -1767,7 +1771,7 @@ async function cargarHistorial(corteId) {
                     "#Hrs Rep.","Id Concepto","Tipo HE","#Hrs Comp.",
                     "Auth. Sup.","Justificación","Observación",
                     "Estado","Hrs Auth.","Auth NEO","Obs NEO",
-                    "Retroalimentación","Validado por","Acciones"
+                    "Retroalimentación","Validado por","Retroalimenta a:","Acciones"
                 ],
                 columns: [
                     { data: 0, renderer: checkboxRendererCoor, readOnly:true, width:36 }, // 0 V_CHK
@@ -1789,7 +1793,8 @@ async function cargarHistorial(corteId) {
                     { type:"text", readOnly:true },   // 16 V_OBSNEO  (NEO)
                     { type:"text" },                  // 17 V_RETRO - editable solo si NEO validó
                     { type:"text", readOnly:true },   // 18 V_VALIDADO
-                    { data: 19, renderer: accionRendererCoor, readOnly:true, width:80 },
+                    { type:"text", readOnly:true },   // 19 V_RETRO_POR
+                    { data: 20, renderer: accionRendererCoor, readOnly:true, width:80 },
                 ],
                 cells: function(row, col) {
                     // Corte cerrado → todo de solo lectura
@@ -1804,7 +1809,7 @@ async function cargarHistorial(corteId) {
                     }
                     return {};
                 },
-                colWidths: [36,95,90,150,100,70,75,80,155,70,80,140,130,130,75,80,130,170,130,80],
+                colWidths: [36,95,90,150,100,70,75,80,155,70,80,140,130,130,75,80,130,170,130,160,80],
                 height: 420,
                 renderAllRows: false,
                 stretchH: "none",
@@ -2288,7 +2293,7 @@ async function exportarCorteCoor(id, nombre) {
         if (!Array.isArray(registros) || !registros.length) {
             mostrarToast("No hay registros en este corte", "warning"); return;
         }
-        const headers = ["CONTRATO","FECHA LABOR","CÉDULA","NOMBRE","RECURSO","PLACA","ID CONCEPTO","# HORAS REPORTADAS","# HORAS COMPENSADAS","AUTORIZACIÓN SUPERVISOR","JUSTIFICACIÓN","OBSERVACIÓN","TIPO HE","VALOR EXTRA NÓMINA","VALOR EXTRA","AUTORIZACIÓN NEO","HORAS AUTORIZADAS","ESTADO NEO","OBS NEO","RETROALIMENTACIÓN","REPORTADO POR"];
+        const headers = ["CONTRATO","FECHA LABOR","CÉDULA","NOMBRE","RECURSO","PLACA","ID CONCEPTO","# HORAS REPORTADAS","# HORAS COMPENSADAS","AUTORIZACIÓN SUPERVISOR","JUSTIFICACIÓN","OBSERVACIÓN","TIPO HE","VALOR EXTRA NÓMINA","VALOR EXTRA","AUTORIZACIÓN NEO","HORAS AUTORIZADAS","ESTADO NEO","OBS NEO","RETROALIMENTACIÓN","REPORTADO POR","RETROALIMENTA A:"];
         const rows = registros.map(r => [
             r.contrato||"", r.fecha_labor||"",
             r.cedula||"", r.nombre||"", r.recurso||"", r.placa||"",
@@ -2299,7 +2304,8 @@ async function exportarCorteCoor(id, nombre) {
             r.valor_extra_nomina != null ? r.valor_extra_nomina : "",
             r.valor_extra != null ? r.valor_extra : "",
             r.autorizacion_neo||"", r.horas_autorizadas||0, r.estado||"",
-            r.obs_neo||"", r.retroalimentacion||"", r.reportado_por||""
+            r.obs_neo||"", r.retroalimentacion||"", r.reportado_por||"",
+            r.retroalimentacion_por||""
         ]);
         const wb = XLSX.utils.book_new();
         const ws = XLSX.utils.aoa_to_sheet([headers, ...rows]);

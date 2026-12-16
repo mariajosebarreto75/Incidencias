@@ -814,6 +814,7 @@ def api_he_actualizar(id):
                 if not he.autorizacion_neo:
                     return jsonify({"ok": False, "msg": "Solo puede retroalimentar registros ya validados por NEO"}), 403
                 he.retroalimentacion = f["retroalimentacion"]
+                he.retroalimentacion_por = current_user.nombre_completo if f["retroalimentacion"] else None
                 db.session.commit()
                 return jsonify({"ok": True})
         concepto = str(f.get("id_concepto") or he.id_concepto or "").strip()
@@ -850,6 +851,7 @@ def api_he_actualizar(id):
             _reenviar_a_director(he)
         if "retroalimentacion" in f:
             he.retroalimentacion = f["retroalimentacion"]
+            he.retroalimentacion_por = current_user.nombre_completo if f["retroalimentacion"] else None
         if f.get("valor_hora")  is not None: he.valor_hora  = f["valor_hora"]
         if f.get("valor_extra") is not None: he.valor_extra = f["valor_extra"]
         val_nom = _calc_valor_nomina(he.cedula, he.id_concepto, he.horas_reportadas)

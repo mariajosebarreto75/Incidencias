@@ -58,6 +58,7 @@ class HoraExtra(db.Model):
     obs_neo             = db.Column(db.Text)
     estado              = db.Column(db.String(30), default="PENDIENTE", index=True)
     retroalimentacion   = db.Column(db.Text)
+    retroalimentacion_por = db.Column(db.String(150))
     evidencia_neo       = db.Column(db.String(500))
     evidencia_consiliacion = db.Column(db.String(500))
 
@@ -115,6 +116,7 @@ class HoraExtra(db.Model):
             "validado_por":       self.validado_por.nombre_completo if self.validado_por else "",
             "fecha_validacion":   self.fecha_validacion.strftime("%Y-%m-%d %H:%M") if self.fecha_validacion else "",
             "retroalimentacion":  self.retroalimentacion or "",
+            "retroalimentacion_por": self.retroalimentacion_por or "",
             "evidencia_neo":      self.evidencia_neo or "",
             "evidencia_consiliacion": self.evidencia_consiliacion or "",
             "corte_id":           self.corte_id,
