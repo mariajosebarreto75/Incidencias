@@ -4,62 +4,172 @@
 
 {% block head %}
 <style>
+/* ── layout ── */
 .ad-wrap { max-width: 1400px; margin: 0 auto; padding: 24px 20px 60px; }
 
 /* ── cabecera ── */
-.ad-head { background:#0D3B3E; color:#fff; border-radius:12px; padding:18px 22px; margin-bottom:16px;
-    display:flex; align-items:center; gap:14px; flex-wrap:wrap; }
-.ad-head h4 { margin:0; font-weight:800; font-size:1.15rem; }
-.ad-head p  { margin:2px 0 0; font-size:.8rem; opacity:.75; }
-.ad-count { margin-left:auto; background:rgba(255,255,255,.15); border-radius:20px; padding:6px 14px; font-weight:700; font-size:.85rem; white-space:nowrap; }
+.ad-head {
+    background: linear-gradient(135deg, #0D3B3E 0%, #164e52 100%);
+    color: #fff; border-radius: 14px; padding: 20px 24px; margin-bottom: 20px;
+    display: flex; align-items: center; gap: 16px; flex-wrap: wrap;
+    box-shadow: 0 4px 16px rgba(13,59,62,.25);
+}
+.ad-head-icon {
+    width: 48px; height: 48px; border-radius: 12px;
+    background: rgba(255,255,255,.12); display: flex; align-items: center; justify-content: center;
+    font-size: 1.5rem; flex-shrink: 0;
+}
+.ad-head h4 { margin: 0; font-weight: 800; font-size: 1.1rem; }
+.ad-head p  { margin: 3px 0 0; font-size: .78rem; opacity: .7; }
+.ad-badge {
+    margin-left: auto; background: rgba(255,255,255,.15); border: 1px solid rgba(255,255,255,.2);
+    border-radius: 24px; padding: 7px 18px; font-weight: 800; font-size: .9rem;
+    display: flex; align-items: center; gap: 7px; white-space: nowrap;
+}
+.ad-badge-dot { width: 8px; height: 8px; border-radius: 50%; background: #fbbf24; animation: pulse 2s infinite; }
+@keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.4} }
 
-/* ── tarjetas resumen ── */
-.ad-stats { display:grid; grid-template-columns:repeat(auto-fit,minmax(190px,1fr)); gap:12px; margin-bottom:16px; }
-.ad-stat { background:#fff; border:1px solid #e3e8ef; border-radius:12px; padding:16px 18px; display:flex; flex-direction:column; gap:4px; }
-.ad-stat-label { font-size:.7rem; font-weight:700; text-transform:uppercase; letter-spacing:.4px; color:#6b7280; }
-.ad-stat-val   { font-size:1.6rem; font-weight:800; line-height:1.1; font-variant-numeric:tabular-nums; }
-.ad-stat-sub   { font-size:.72rem; color:#6b7280; }
-.ad-stat.pend  { border-top:3px solid #f59e0b; }
-.ad-stat.apro  { border-top:3px solid #16a34a; }
-.ad-stat.rech  { border-top:3px solid #dc2626; }
-.ad-stat-pend  { color:#d97706; }
-.ad-stat-apro  { color:#15803d; }
-.ad-stat-rech  { color:#dc2626; }
-.ad-hist-btn { margin-top:8px; align-self:flex-start; font-size:.7rem; padding:3px 10px; border-radius:20px; }
+/* ── tarjetas ── */
+.ad-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 14px; margin-bottom: 20px; }
 
-/* ── toolbar + tabla ── */
-.ad-toolbar { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-bottom:10px; }
-.ad-card { background:#fff; border:1px solid #e3e8ef; border-radius:12px; overflow:hidden; }
-.ad-table-wrap { overflow:auto; max-height:60vh; }
-.ad-table { width:100%; border-collapse:collapse; font-size:.78rem; }
-.ad-table th { position:sticky; top:0; background:#4b5563; color:#fff; font-weight:700; font-size:.68rem;
-    text-transform:uppercase; letter-spacing:.3px; padding:8px 10px; white-space:nowrap; z-index:1; }
-.ad-table td { padding:7px 10px; border-bottom:1px solid #eef1f5; vertical-align:top; }
-.ad-table tr:hover td { background:#f8fafc; }
-.ad-table td.num { text-align:right; font-variant-numeric:tabular-nums; }
-.ad-table td.txt { min-width:160px; max-width:260px; white-space:normal; }
-.ad-empty { padding:48px 20px; text-align:center; color:#6c757d; }
-.ad-empty i { font-size:2rem; color:#16A34A; display:block; margin-bottom:8px; }
+.ad-stat {
+    background: #fff; border-radius: 14px; padding: 20px 22px;
+    display: flex; flex-direction: column; gap: 2px;
+    border: 1px solid #e5e7eb;
+    box-shadow: 0 2px 8px rgba(0,0,0,.05);
+    position: relative; overflow: hidden;
+    transition: transform .15s, box-shadow .15s;
+}
+.ad-stat:hover { transform: translateY(-2px); box-shadow: 0 6px 20px rgba(0,0,0,.08); }
 
-/* ── modales ── */
-.ad-modal { position:fixed; inset:0; background:rgba(0,0,0,.45); display:none; align-items:center; justify-content:center; z-index:1050; }
-.ad-modal.open { display:flex; }
-.ad-modal-box { background:#fff; border-radius:12px; padding:20px; width:min(460px, calc(100vw - 32px)); }
+.ad-stat::before {
+    content: ""; position: absolute; top: 0; left: 0; right: 0; height: 3px;
+}
+.ad-stat.pend::before { background: linear-gradient(90deg, #f59e0b, #fcd34d); }
+.ad-stat.apro::before { background: linear-gradient(90deg, #16a34a, #4ade80); }
+.ad-stat.rech::before { background: linear-gradient(90deg, #dc2626, #f87171); }
 
-/* modal historial más ancho */
-.ad-modal-hist { background:#fff; border-radius:12px; padding:24px; width:min(1100px, calc(100vw - 32px)); max-height:90vh; display:flex; flex-direction:column; }
-.ad-hist-tabs { display:flex; gap:6px; margin-bottom:14px; }
-.ad-hist-tab  { padding:5px 16px; border-radius:20px; border:1px solid #d1d5db; background:#f9fafb; font-size:.78rem; font-weight:600; cursor:pointer; }
-.ad-hist-tab.active { background:#0D3B3E; color:#fff; border-color:#0D3B3E; }
-.ad-hist-scroll { overflow:auto; flex:1; }
+.ad-stat-top { display: flex; align-items: flex-start; justify-content: space-between; margin-bottom: 8px; }
+.ad-stat-label { font-size: .68rem; font-weight: 700; text-transform: uppercase; letter-spacing: .5px; color: #9ca3af; }
+.ad-stat-ico {
+    width: 36px; height: 36px; border-radius: 10px; display: flex; align-items: center; justify-content: center;
+    font-size: 1rem; flex-shrink: 0;
+}
+.pend .ad-stat-ico { background: #fef3c7; color: #d97706; }
+.apro .ad-stat-ico { background: #dcfce7; color: #16a34a; }
+.rech .ad-stat-ico { background: #fee2e2; color: #dc2626; }
 
-/* badge estado */
-.badge-estado { display:inline-block; padding:2px 8px; border-radius:20px; font-size:.65rem; font-weight:700; white-space:nowrap; }
-.badge-PENDIENTE          { background:#fff3cd; color:#856404; }
-.badge-CONFORME           { background:#d1e7dd; color:#0a3622; }
-.badge-NO\ CONFORME       { background:#f8d7da; color:#842029; }
-.badge-DESCONTADA         { background:#ede9fe; color:#5b21b6; }
-.badge-RECHAZADO\ DIRECTOR{ background:#fee2e2; color:#991b1b; }
+.ad-stat-val { font-size: 2.2rem; font-weight: 900; line-height: 1; font-variant-numeric: tabular-nums; letter-spacing: -1px; }
+.pend .ad-stat-val { color: #d97706; }
+.apro .ad-stat-val { color: #15803d; }
+.rech .ad-stat-val { color: #dc2626; }
+
+.ad-stat-sub { font-size: .72rem; color: #6b7280; margin-top: 4px; }
+.ad-stat-sub strong { color: #374151; }
+
+.ad-hist-btn {
+    margin-top: 14px; align-self: flex-start;
+    font-size: .72rem; padding: 5px 12px; border-radius: 20px; font-weight: 600;
+    display: flex; align-items: center; gap: 5px;
+    text-decoration: none; cursor: pointer;
+    transition: background .15s, color .15s;
+}
+.apro .ad-hist-btn { border: 1px solid #16a34a; color: #16a34a; background: transparent; }
+.apro .ad-hist-btn:hover { background: #16a34a; color: #fff; }
+.rech .ad-hist-btn { border: 1px solid #dc2626; color: #dc2626; background: transparent; }
+.rech .ad-hist-btn:hover { background: #dc2626; color: #fff; }
+
+/* ── toolbar ── */
+.ad-toolbar {
+    display: flex; gap: 8px; align-items: center; flex-wrap: wrap;
+    background: #f9fafb; border: 1px solid #e5e7eb; border-radius: 10px;
+    padding: 10px 14px; margin-bottom: 10px;
+}
+.ad-sel-info { font-size: .78rem; color: #6b7280; }
+.ad-sel-info span { font-weight: 700; color: #111827; }
+
+/* ── tabla pendientes ── */
+.ad-card { background: #fff; border: 1px solid #e5e7eb; border-radius: 12px; overflow: hidden; box-shadow: 0 1px 4px rgba(0,0,0,.04); }
+.ad-table-wrap { overflow: auto; max-height: 58vh; }
+.ad-table { width: 100%; border-collapse: collapse; font-size: .78rem; }
+.ad-table th {
+    position: sticky; top: 0; background: #1f2937; color: #f9fafb;
+    font-weight: 700; font-size: .67rem; text-transform: uppercase; letter-spacing: .4px;
+    padding: 10px 12px; white-space: nowrap; z-index: 1;
+}
+.ad-table th:first-child { background: #1f2937; }
+.ad-table td { padding: 9px 12px; border-bottom: 1px solid #f3f4f6; vertical-align: middle; }
+.ad-table tr:last-child td { border-bottom: none; }
+.ad-table tr:hover td { background: #f9fafb; }
+.ad-table td.num { text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }
+.ad-table td.txt { min-width: 150px; max-width: 240px; white-space: normal; line-height: 1.4; }
+.ad-table td input[type=checkbox] { width: 15px; height: 15px; cursor: pointer; accent-color: #0D3B3E; }
+
+.hrs-pill {
+    display: inline-block; background: #f0fdf4; color: #15803d;
+    border: 1px solid #bbf7d0; border-radius: 12px;
+    padding: 1px 8px; font-weight: 700; font-size: .78rem;
+    font-variant-numeric: tabular-nums;
+}
+.ad-empty { padding: 56px 20px; text-align: center; color: #9ca3af; }
+.ad-empty-ico { font-size: 2.5rem; margin-bottom: 10px; color: #d1fae5; }
+.ad-empty p { margin: 0; font-weight: 600; color: #6b7280; }
+
+/* ── modal rechazo ── */
+.ad-modal { position: fixed; inset: 0; background: rgba(0,0,0,.5); display: none; align-items: center; justify-content: center; z-index: 1050; padding: 16px; }
+.ad-modal.open { display: flex; }
+.ad-modal-box { background: #fff; border-radius: 16px; padding: 24px; width: min(480px, 100%); box-shadow: 0 20px 60px rgba(0,0,0,.2); }
+.ad-modal-box h6 { font-weight: 800; margin-bottom: 4px; font-size: 1rem; }
+
+/* ── modal historial ── */
+.ad-hist-box {
+    background: #fff; border-radius: 16px; padding: 0;
+    width: min(1150px, calc(100vw - 32px)); max-height: 92vh;
+    display: flex; flex-direction: column;
+    box-shadow: 0 20px 60px rgba(0,0,0,.2); overflow: hidden;
+}
+.ad-hist-header {
+    background: linear-gradient(135deg, #0D3B3E 0%, #164e52 100%);
+    color: #fff; padding: 20px 24px; display: flex; align-items: center; gap: 12px;
+}
+.ad-hist-header h5 { margin: 0; font-weight: 800; font-size: 1rem; }
+.ad-hist-body { padding: 20px 24px; display: flex; flex-direction: column; flex: 1; overflow: hidden; }
+
+.ad-hist-tabs { display: flex; gap: 6px; margin-bottom: 16px; background: #f3f4f6; border-radius: 10px; padding: 4px; }
+.ad-hist-tab {
+    flex: 1; padding: 7px 14px; border-radius: 7px; border: none; background: transparent;
+    font-size: .78rem; font-weight: 700; cursor: pointer; color: #6b7280;
+    display: flex; align-items: center; justify-content: center; gap: 5px;
+    transition: all .15s;
+}
+.ad-hist-tab.active { background: #fff; color: #0D3B3E; box-shadow: 0 1px 4px rgba(0,0,0,.1); }
+.ad-hist-tab.active.apro { color: #15803d; }
+.ad-hist-tab.active.rech { color: #dc2626; }
+
+.ad-hist-scroll { overflow: auto; flex: 1; border-radius: 10px; border: 1px solid #e5e7eb; }
+.ad-hist-tbl { width: 100%; border-collapse: collapse; font-size: .78rem; }
+.ad-hist-tbl th {
+    position: sticky; top: 0; background: #374151; color: #f9fafb;
+    font-size: .67rem; font-weight: 700; text-transform: uppercase; letter-spacing: .4px;
+    padding: 10px 12px; white-space: nowrap; z-index: 1;
+}
+.ad-hist-tbl td { padding: 9px 12px; border-bottom: 1px solid #f3f4f6; vertical-align: middle; }
+.ad-hist-tbl tr:last-child td { border-bottom: none; }
+.ad-hist-tbl tr:hover td { background: #f9fafb; }
+.ad-hist-tbl td.num { text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }
+.ad-hist-footer { display: flex; justify-content: space-between; align-items: center; margin-top: 14px; }
+.ad-hist-cnt { font-size: .78rem; color: #6b7280; }
+
+/* ── badges estado ── */
+.badge-est {
+    display: inline-block; padding: 3px 10px; border-radius: 20px;
+    font-size: .65rem; font-weight: 700; white-space: nowrap; letter-spacing: .2px;
+}
+.be-pend    { background: #fef3c7; color: #92400e; border: 1px solid #fde68a; }
+.be-conf    { background: #d1fae5; color: #065f46; border: 1px solid #a7f3d0; }
+.be-noconf  { background: #fee2e2; color: #991b1b; border: 1px solid #fecaca; }
+.be-desc    { background: #ede9fe; color: #4c1d95; border: 1px solid #ddd6fe; }
+.be-rech    { background: #fff1f2; color: #9f1239; border: 1px solid #fecdd3; }
 </style>
 {% endblock %}
 
@@ -68,50 +178,64 @@
 
     <!-- cabecera -->
     <div class="ad-head">
-        <i class="bi bi-person-check-fill" style="font-size:1.6rem;opacity:.85"></i>
+        <div class="ad-head-icon"><i class="bi bi-person-check-fill"></i></div>
         <div>
             <h4>Aprobación de horas extras</h4>
-            <p>Horas que reportaron tus coordinadores. Al aprobarlas pasan a revisión de NEO; si las rechazas, vuelven al coordinador.</p>
+            <p>Horas reportadas por tus coordinadores. Al aprobarlas pasan a revisión de NEO; si las rechazas, vuelven al coordinador.</p>
         </div>
-        <div class="ad-count"><span id="adTotal">—</span> pendiente(s)</div>
+        <div class="ad-badge">
+            <span class="ad-badge-dot"></span>
+            <span id="adTotal">—</span> pendiente(s)
+        </div>
     </div>
 
     <!-- tarjetas resumen -->
     <div class="ad-stats">
         <div class="ad-stat pend">
-            <span class="ad-stat-label">Pendientes por aprobar</span>
-            <span class="ad-stat-val ad-stat-pend" id="statPendCnt">—</span>
-            <span class="ad-stat-sub"><span id="statPendHrs">—</span> horas reportadas</span>
+            <div class="ad-stat-top">
+                <span class="ad-stat-label">Pendientes por aprobar</span>
+                <div class="ad-stat-ico"><i class="bi bi-hourglass-split"></i></div>
+            </div>
+            <div class="ad-stat-val" id="statPendCnt">—</div>
+            <div class="ad-stat-sub">registros · <strong><span id="statPendHrs">—</span> horas</strong> reportadas</div>
         </div>
+
         <div class="ad-stat apro">
-            <span class="ad-stat-label">Aprobadas (enviadas a NEO)</span>
-            <span class="ad-stat-val ad-stat-apro" id="statAproCnt">—</span>
-            <span class="ad-stat-sub"><span id="statAproHrs">—</span> horas reportadas</span>
-            <button class="btn btn-outline-success ad-hist-btn" onclick="abrirHistorial('aprobadas')">
-                <i class="bi bi-clock-history me-1"></i>Ver historial
+            <div class="ad-stat-top">
+                <span class="ad-stat-label">Aprobadas y enviadas a NEO</span>
+                <div class="ad-stat-ico"><i class="bi bi-check-circle-fill"></i></div>
+            </div>
+            <div class="ad-stat-val" id="statAproCnt">—</div>
+            <div class="ad-stat-sub">registros · <strong><span id="statAproHrs">—</span> horas</strong> reportadas</div>
+            <button class="ad-hist-btn" onclick="abrirHistorial('aprobadas')">
+                <i class="bi bi-clock-history"></i> Ver historial de aprobadas
             </button>
         </div>
+
         <div class="ad-stat rech">
-            <span class="ad-stat-label">Rechazadas</span>
-            <span class="ad-stat-val ad-stat-rech" id="statRechCnt">—</span>
-            <span class="ad-stat-sub">registros devueltos al coordinador</span>
-            <button class="btn btn-outline-danger ad-hist-btn" onclick="abrirHistorial('rechazadas')">
-                <i class="bi bi-clock-history me-1"></i>Ver historial
+            <div class="ad-stat-top">
+                <span class="ad-stat-label">Rechazadas</span>
+                <div class="ad-stat-ico"><i class="bi bi-x-circle-fill"></i></div>
+            </div>
+            <div class="ad-stat-val" id="statRechCnt">—</div>
+            <div class="ad-stat-sub">registros devueltos al coordinador</div>
+            <button class="ad-hist-btn" onclick="abrirHistorial('rechazadas')">
+                <i class="bi bi-clock-history"></i> Ver historial de rechazadas
             </button>
         </div>
     </div>
 
     <!-- toolbar -->
     <div class="ad-toolbar">
-        <button class="btn btn-sm btn-outline-secondary" onclick="seleccionarTodo()" style="border-radius:7px;font-size:.78rem;">
+        <button class="btn btn-sm btn-outline-secondary" onclick="seleccionarTodo()" style="border-radius:7px;font-size:.78rem;border-color:#d1d5db;">
             <i class="bi bi-check2-all me-1"></i><span id="lblSelTodo">Seleccionar todo</span>
         </button>
-        <span style="font-size:.78rem;color:#6c757d;"><span id="adSel">0</span> seleccionado(s) · <span id="adSelHrs">0</span> h</span>
+        <div class="ad-sel-info"><span id="adSel">0</span> seleccionado(s) · <span id="adSelHrs">0</span> h</div>
         <div class="ms-auto" style="display:flex;gap:8px;">
-            <button id="btnRechazar" class="btn btn-sm btn-outline-danger fw-semibold" onclick="abrirRechazo()" disabled style="border-radius:7px;">
+            <button id="btnRechazar" class="btn btn-sm btn-outline-danger fw-semibold" onclick="abrirRechazo()" disabled style="border-radius:8px;">
                 <i class="bi bi-x-circle me-1"></i>Rechazar
             </button>
-            <button id="btnAprobar" class="btn btn-sm btn-success fw-bold" onclick="aprobar()" disabled style="border-radius:7px;padding:5px 16px;">
+            <button id="btnAprobar" class="btn btn-sm btn-success fw-bold" onclick="aprobar()" disabled style="border-radius:8px;padding:6px 18px;">
                 <i class="bi bi-check-circle me-1"></i>Aprobar y enviar a NEO
             </button>
         </div>
@@ -123,13 +247,15 @@
             <table class="ad-table">
                 <thead>
                     <tr>
-                        <th style="width:34px;"><input type="checkbox" id="chkTodos" onchange="seleccionarTodo(this.checked)"></th>
+                        <th style="width:34px;"><input type="checkbox" id="chkTodos" onchange="seleccionarTodo(this.checked)" style="accent-color:#fff;"></th>
                         <th>Reportado por</th><th>Fecha labor</th><th>Cédula</th><th>Nombre</th><th>Recurso</th>
                         <th>Concepto</th><th>Hrs rep.</th><th>Hrs comp.</th><th>Inicio</th><th>Fin</th>
                         <th>Justificación</th><th>Observación</th><th>Reportado el</th>
                     </tr>
                 </thead>
-                <tbody id="adBody"><tr><td colspan="14" class="ad-empty">Cargando…</td></tr></tbody>
+                <tbody id="adBody">
+                    <tr><td colspan="14" class="ad-empty"><div class="ad-empty-ico">⏳</div><p>Cargando…</p></td></tr>
+                </tbody>
             </table>
         </div>
     </div>
@@ -138,48 +264,57 @@
 <!-- modal rechazo -->
 <div class="ad-modal" id="modalRechazo">
     <div class="ad-modal-box">
-        <h6 style="font-weight:800;margin-bottom:4px;">Rechazar <span id="rchCnt">0</span> registro(s)</h6>
-        <p style="font-size:.8rem;color:#6c757d;margin-bottom:10px;">El coordinador verá este motivo y podrá corregir y volver a enviar.</p>
-        <textarea id="rchMotivo" rows="3" class="form-control" placeholder="Motivo del rechazo (obligatorio)"></textarea>
-        <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:12px;">
-            <button class="btn btn-sm btn-outline-secondary" onclick="cerrarRechazo()">Cancelar</button>
-            <button class="btn btn-sm btn-danger fw-bold" onclick="rechazar()">Rechazar</button>
+        <h6><i class="bi bi-x-circle text-danger me-2"></i>Rechazar <span id="rchCnt">0</span> registro(s)</h6>
+        <p style="font-size:.8rem;color:#6b7280;margin-bottom:12px;">El coordinador verá este motivo y podrá corregir y volver a enviar.</p>
+        <textarea id="rchMotivo" rows="3" class="form-control" placeholder="Motivo del rechazo (obligatorio)" style="border-radius:8px;"></textarea>
+        <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px;">
+            <button class="btn btn-sm btn-outline-secondary" onclick="cerrarRechazo()" style="border-radius:8px;">Cancelar</button>
+            <button class="btn btn-sm btn-danger fw-bold" onclick="rechazar()" style="border-radius:8px;padding:6px 18px;">
+                <i class="bi bi-x-circle me-1"></i>Rechazar
+            </button>
         </div>
     </div>
 </div>
 
 <!-- modal historial -->
 <div class="ad-modal" id="modalHistorial">
-    <div class="ad-modal-hist">
-        <div style="display:flex;align-items:center;gap:10px;margin-bottom:14px;">
-            <i class="bi bi-clock-history" style="font-size:1.3rem;color:#0D3B3E;"></i>
-            <h5 style="margin:0;font-weight:800;">Historial de aprobación</h5>
-            <button class="btn-close ms-auto" onclick="cerrarHistorial()"></button>
+    <div class="ad-hist-box">
+        <div class="ad-hist-header">
+            <i class="bi bi-clock-history" style="font-size:1.3rem;opacity:.85;"></i>
+            <h5>Historial de aprobación</h5>
+            <button class="btn-close btn-close-white ms-auto" onclick="cerrarHistorial()"></button>
         </div>
-        <div class="ad-hist-tabs">
-            <button class="ad-hist-tab" id="tabApro" onclick="filtrarHistorial('aprobadas')">
-                <i class="bi bi-check-circle me-1"></i>Aprobadas
-            </button>
-            <button class="ad-hist-tab" id="tabRech" onclick="filtrarHistorial('rechazadas')">
-                <i class="bi bi-x-circle me-1"></i>Rechazadas
-            </button>
-            <button class="ad-hist-tab" id="tabTodo" onclick="filtrarHistorial('')">Todas</button>
-        </div>
-        <div class="ad-hist-scroll">
-            <table class="ad-table">
-                <thead>
-                    <tr>
-                        <th>Reportado por</th><th>Fecha labor</th><th>Cédula</th><th>Nombre</th><th>Recurso</th>
-                        <th>Concepto</th><th>Hrs rep.</th><th>Estado</th>
-                        <th>Aprobado/Rechazado el</th><th>Obs. Director</th>
-                    </tr>
-                </thead>
-                <tbody id="histBody"><tr><td colspan="10" class="ad-empty">Cargando…</td></tr></tbody>
-            </table>
-        </div>
-        <div style="margin-top:10px;display:flex;justify-content:space-between;align-items:center;">
-            <span id="histConteo" style="font-size:.78rem;color:#6c757d;"></span>
-            <button class="btn btn-sm btn-outline-secondary" onclick="cerrarHistorial()">Cerrar</button>
+        <div class="ad-hist-body">
+            <div class="ad-hist-tabs">
+                <button class="ad-hist-tab apro" id="tabApro" onclick="filtrarHistorial('aprobadas')">
+                    <i class="bi bi-check-circle-fill"></i> Aprobadas
+                </button>
+                <button class="ad-hist-tab rech" id="tabRech" onclick="filtrarHistorial('rechazadas')">
+                    <i class="bi bi-x-circle-fill"></i> Rechazadas
+                </button>
+                <button class="ad-hist-tab" id="tabTodo" onclick="filtrarHistorial('')">
+                    <i class="bi bi-list-ul"></i> Todas
+                </button>
+            </div>
+            <div class="ad-hist-scroll">
+                <table class="ad-hist-tbl">
+                    <thead>
+                        <tr>
+                            <th>Reportado por</th><th>Fecha labor</th><th>Cédula</th>
+                            <th>Nombre</th><th>Recurso</th><th>Concepto</th>
+                            <th>Hrs rep.</th><th>Estado</th>
+                            <th>Decisión el</th><th>Obs. Director</th>
+                        </tr>
+                    </thead>
+                    <tbody id="histBody">
+                        <tr><td colspan="10" class="ad-empty"><p>Cargando…</p></td></tr>
+                    </tbody>
+                </table>
+            </div>
+            <div class="ad-hist-footer">
+                <span class="ad-hist-cnt" id="histConteo"></span>
+                <button class="btn btn-sm btn-outline-secondary" onclick="cerrarHistorial()" style="border-radius:8px;">Cerrar</button>
+            </div>
         </div>
     </div>
 </div>
@@ -187,8 +322,8 @@
 
 {% block scripts %}
 <script>
-let _registros = [];
-let _histData  = [];
+let _registros  = [];
+let _histData   = [];
 let _histFiltro = "aprobadas";
 const _sel = new Set();
 
@@ -197,38 +332,50 @@ function _esc(v) {
 }
 function _fecha(iso) {
     if (!iso) return "";
-    const p = iso.split("T")[0].split("-");
+    const p = String(iso).split("T")[0].split("-");
     return `${p[2]}/${p[1]}/${p[0]}`;
 }
 function _fechaHora(str) {
     if (!str) return "";
-    const [d, t] = str.split(" ");
+    const [d, t] = String(str).split(" ");
     const p = d.split("-");
     return `${p[2]}/${p[1]}/${p[0]} ${(t||"").substring(0,5)}`;
 }
 function _toast(msg, tipo) {
-    if (typeof mostrarToast === "function") return mostrarToast(msg, tipo);
-    alert(msg);
+    if (typeof mostrarToast === "function") return mostrarToast(msg, tipo); alert(msg);
 }
 function _fmtHrs(n) {
-    return parseFloat(n || 0).toLocaleString("es-CO", {minimumFractionDigits:0, maximumFractionDigits:2});
+    return parseFloat(n || 0).toLocaleString("es-CO", {minimumFractionDigits: 0, maximumFractionDigits: 2});
 }
 
-/* ── stats ── */
+/* ── ESTADOS badge ── */
+const _BADGE = {
+    "PENDIENTE":          ["be-pend",   "Pendiente NEO"],
+    "CONFORME":           ["be-conf",   "Conforme"],
+    "NO CONFORME":        ["be-noconf", "No conforme"],
+    "DESCONTADA":         ["be-desc",   "Descontada"],
+    "RECHAZADO DIRECTOR": ["be-rech",   "Rechazado"],
+};
+function _badge(estado) {
+    const [cls, lbl] = _BADGE[estado] || ["be-pend", estado || "—"];
+    return `<span class="badge-est ${cls}">${lbl}</span>`;
+}
+
+/* ── STATS ── */
 async function cargarStats() {
     try {
         const r = await fetch("/api/he/aprobacion-director/stats");
         const d = await r.json();
         if (!d.ok) return;
-        document.getElementById("statPendCnt").textContent  = d.pendientes;
-        document.getElementById("statPendHrs").textContent  = _fmtHrs(d.pendientes_hrs);
-        document.getElementById("statAproCnt").textContent  = d.aprobadas;
-        document.getElementById("statAproHrs").textContent  = _fmtHrs(d.aprobadas_hrs);
-        document.getElementById("statRechCnt").textContent  = d.rechazadas;
+        document.getElementById("statPendCnt").textContent = d.pendientes;
+        document.getElementById("statPendHrs").textContent = _fmtHrs(d.pendientes_hrs);
+        document.getElementById("statAproCnt").textContent = d.aprobadas;
+        document.getElementById("statAproHrs").textContent = _fmtHrs(d.aprobadas_hrs);
+        document.getElementById("statRechCnt").textContent = d.rechazadas;
     } catch(e) {}
 }
 
-/* ── pendientes ── */
+/* ── PENDIENTES ── */
 async function cargar() {
     const r = await fetch("/api/he/aprobacion-director");
     const d = await r.json();
@@ -242,24 +389,27 @@ function render() {
     document.getElementById("adTotal").textContent = _registros.length;
     const body = document.getElementById("adBody");
     if (!_registros.length) {
-        body.innerHTML = `<tr><td colspan="14" class="ad-empty"><i class="bi bi-check-circle"></i>No tienes horas extras pendientes por aprobar.</td></tr>`;
+        body.innerHTML = `<tr><td colspan="14" class="ad-empty">
+            <div class="ad-empty-ico"><i class="bi bi-check-circle-fill" style="color:#a7f3d0;"></i></div>
+            <p>No tienes horas extras pendientes por aprobar. ¡Todo al día!</p>
+        </td></tr>`;
     } else {
         body.innerHTML = _registros.map(r => `
             <tr>
                 <td><input type="checkbox" data-id="${r.id}" ${_sel.has(r.id) ? "checked" : ""} onchange="toggleSel(${r.id}, this.checked)"></td>
-                <td>${_esc(r.reportado_por)}</td>
-                <td>${_fecha(r.fecha_labor)}</td>
-                <td>${_esc(r.cedula)}</td>
-                <td>${_esc(r.nombre)}</td>
+                <td style="font-weight:600;white-space:nowrap;">${_esc(r.reportado_por)}</td>
+                <td style="white-space:nowrap;">${_fecha(r.fecha_labor)}</td>
+                <td style="font-family:monospace;">${_esc(r.cedula)}</td>
+                <td style="white-space:nowrap;">${_esc(r.nombre)}</td>
                 <td>${_esc(r.recurso)}</td>
-                <td title="${_esc(r.tipo_he)}">${_esc(r.id_concepto)} · ${_esc(r.tipo_he)}</td>
-                <td class="num">${_fmtHrs(r.horas_reportadas)}</td>
-                <td class="num">${_fmtHrs(r.horas_compensadas)}</td>
-                <td>${_esc(r.hora_inicio)}</td>
-                <td>${_esc(r.hora_fin)}</td>
+                <td style="font-size:.72rem;" title="${_esc(r.tipo_he)}">${_esc(r.id_concepto)} · ${_esc(r.tipo_he)}</td>
+                <td class="num"><span class="hrs-pill">${_fmtHrs(r.horas_reportadas)}</span></td>
+                <td class="num">${_fmtHrs(r.horas_compensadas) || "—"}</td>
+                <td style="white-space:nowrap;">${_esc(r.hora_inicio)}</td>
+                <td style="white-space:nowrap;">${_esc(r.hora_fin)}</td>
                 <td class="txt">${_esc(r.justificacion)}</td>
                 <td class="txt">${_esc(r.observacion)}</td>
-                <td>${_esc(r.fecha_reporte)}</td>
+                <td style="font-size:.72rem;color:#6b7280;white-space:nowrap;">${_esc(r.fecha_reporte)}</td>
             </tr>`).join("");
     }
     actualizarSel();
@@ -276,8 +426,8 @@ function seleccionarTodo(forzar) {
 }
 
 function actualizarSel() {
-    const hrs = _registros.filter(r => _sel.has(r.id)).reduce((s, r) => s + (r.horas_reportadas || 0), 0);
-    document.getElementById("adSel").textContent = _sel.size;
+    const hrs = _registros.filter(r => _sel.has(r.id)).reduce((s, r) => s + (parseFloat(r.horas_reportadas) || 0), 0);
+    document.getElementById("adSel").textContent    = _sel.size;
     document.getElementById("adSelHrs").textContent = _fmtHrs(hrs);
     document.getElementById("btnAprobar").disabled  = _sel.size === 0;
     document.getElementById("btnRechazar").disabled = _sel.size === 0;
@@ -312,32 +462,32 @@ function abrirRechazo() {
     setTimeout(() => document.getElementById("rchMotivo").focus(), 50);
 }
 function cerrarRechazo() { document.getElementById("modalRechazo").classList.remove("open"); }
-
 async function rechazar() {
     const motivo = document.getElementById("rchMotivo").value.trim();
     if (!motivo) { _toast("Indique el motivo del rechazo", "warning"); return; }
     if (await enviar("rechazar", motivo)) cerrarRechazo();
 }
 
-/* ── historial ── */
+/* ── HISTORIAL ── */
 async function abrirHistorial(filtro) {
-    _histFiltro = filtro || "aprobadas";
+    _histFiltro = filtro || "";
     document.getElementById("modalHistorial").classList.add("open");
-    document.getElementById("histBody").innerHTML = `<tr><td colspan="10" class="ad-empty">Cargando…</td></tr>`;
+    document.getElementById("histBody").innerHTML = `<tr><td colspan="10" class="ad-empty"><p>Cargando…</p></td></tr>`;
     actualizarTabsHist();
-    const r = await fetch(`/api/he/aprobacion-director/historial?estado=${_histFiltro}`);
-    const d = await r.json();
+    const r  = await fetch(`/api/he/aprobacion-director/historial?estado=${_histFiltro}`);
+    const d  = await r.json();
     _histData = d.ok ? d.registros : [];
     renderHistorial();
 }
-
 function cerrarHistorial() { document.getElementById("modalHistorial").classList.remove("open"); }
 
-function filtrarHistorial(filtro) {
+async function filtrarHistorial(filtro) {
     _histFiltro = filtro;
     actualizarTabsHist();
-    // recarga desde servidor con el filtro correcto
-    abrirHistorial(filtro);
+    const r  = await fetch(`/api/he/aprobacion-director/historial?estado=${filtro}`);
+    const d  = await r.json();
+    _histData = d.ok ? d.registros : [];
+    renderHistorial();
 }
 
 function actualizarTabsHist() {
@@ -346,36 +496,25 @@ function actualizarTabsHist() {
     document.getElementById("tabTodo").classList.toggle("active", _histFiltro === "");
 }
 
-const _ESTADO_LABEL = {
-    "PENDIENTE": "Pendiente NEO",
-    "CONFORME": "Conforme", "NO CONFORME": "No conforme",
-    "DESCONTADA": "Descontada",
-    "RECHAZADO DIRECTOR": "Rechazado por director",
-};
-
 function renderHistorial() {
     const body = document.getElementById("histBody");
     document.getElementById("histConteo").textContent = `${_histData.length} registro(s)`;
     if (!_histData.length) {
-        body.innerHTML = `<tr><td colspan="10" class="ad-empty">Sin registros en este filtro.</td></tr>`;
+        body.innerHTML = `<tr><td colspan="10" class="ad-empty"><p>Sin registros en este filtro.</p></td></tr>`;
         return;
     }
-    body.innerHTML = _histData.map(r => {
-        const estadoKey = (r.estado || "").replace(/\s+/g,"\\ ");
-        const label = _ESTADO_LABEL[r.estado] || r.estado || "";
-        return `<tr>
-            <td>${_esc(r.reportado_por)}</td>
-            <td>${_fecha(r.fecha_labor)}</td>
-            <td>${_esc(r.cedula)}</td>
-            <td>${_esc(r.nombre)}</td>
-            <td>${_esc(r.recurso)}</td>
-            <td>${_esc(r.id_concepto)} · ${_esc(r.tipo_he)}</td>
-            <td class="num">${_fmtHrs(r.horas_reportadas)}</td>
-            <td><span class="badge-estado badge-${_esc(r.estado)}">${_esc(label)}</span></td>
-            <td>${_fechaHora(r.fecha_aprob_director || "")}</td>
-            <td class="txt">${_esc(r.obs_director || "")}</td>
-        </tr>`;
-    }).join("");
+    body.innerHTML = _histData.map(r => `<tr>
+        <td style="font-weight:600;white-space:nowrap;">${_esc(r.reportado_por)}</td>
+        <td style="white-space:nowrap;">${_fecha(r.fecha_labor)}</td>
+        <td style="font-family:monospace;">${_esc(r.cedula)}</td>
+        <td style="white-space:nowrap;">${_esc(r.nombre)}</td>
+        <td>${_esc(r.recurso)}</td>
+        <td style="font-size:.72rem;">${_esc(r.id_concepto)} · ${_esc(r.tipo_he)}</td>
+        <td class="num"><span class="hrs-pill">${_fmtHrs(r.horas_reportadas)}</span></td>
+        <td>${_badge(r.estado)}</td>
+        <td style="white-space:nowrap;font-size:.72rem;color:#6b7280;">${_fechaHora(r.fecha_aprob_director || "")}</td>
+        <td style="font-size:.75rem;color:#374151;max-width:200px;">${_esc(r.obs_director || "—")}</td>
+    </tr>`).join("");
 }
 
 cargar();
