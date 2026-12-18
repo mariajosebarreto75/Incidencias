@@ -321,9 +321,11 @@ def he_dashboard():
         "director":    "dashboard.director",
         "gerente":     "dashboard.dashboards_hub",
     }
+    puede_aprobar_director = _puede_aprobar_director()
     return render_template("horas_extras/dashboard_he.html",
                            contratos=contratos, cortes=cortes,
-                           home_endpoint=home_por_rol.get(rol))
+                           home_endpoint=home_por_rol.get(rol),
+                           puede_aprobar_director=puede_aprobar_director)
 
 
 # ── HUB: página de selección de módulo ───────────────────────────────────────
