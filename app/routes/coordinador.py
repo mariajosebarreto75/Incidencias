@@ -138,17 +138,25 @@ def _kpi_tiles_he(contrato_ids, mes_ini, hoy):
     """Tarjetas de inicio solo de horas extras (usuarios de Administración General)."""
     from sqlalchemy import case
     from app.models.hora_extra import HoraExtra as _HE
+    from app.models.he_corte import HeCorte
+    # Usar el rango del corte ABIERTO más reciente; si no hay, usar el mes calendario
+    corte_abierto = (HeCorte.query
+                     .filter(HeCorte.estado == "ABIERTO")
+                     .order_by(HeCorte.fecha_inicio.desc())
+                     .first())
+    fecha_desde = corte_abierto.fecha_inicio if corte_abierto else mes_ini
+    fecha_hasta = corte_abierto.fecha_fin if corte_abierto else hoy
     reportadas, aprobadas, pendientes = db.session.query(
         db.func.coalesce(db.func.sum(_HE.horas_reportadas), 0),
         db.func.coalesce(db.func.sum(case((_HE.estado.in_(["CONFORME", "DESCONTADA"]), _HE.horas_autorizadas), else_=0)), 0),
         db.func.coalesce(db.func.sum(case((_HE.estado == "PENDIENTE", _HE.horas_reportadas), else_=0)), 0),
     ).filter(
         _HE.contrato_id.in_(contrato_ids),
-        _HE.fecha_labor >= mes_ini, _HE.fecha_labor <= hoy,
+        _HE.fecha_labor >= fecha_desde, _HE.fecha_labor <= fecha_hasta,
     ).one()
     return [
-        {"icon":"bi-clock-history","bg":"#EDE9FE","color":"#7C3AED","label":"HE reportadas","value":round(float(reportadas),1),"sub":"horas reportadas en el mes"},
-        {"icon":"bi-check-circle-fill","bg":"#DCFCE7","color":"#16A34A","label":"HE aprobadas","value":round(float(aprobadas),1),"sub":"horas aprobadas por NEO en el mes"},
+        {"icon":"bi-clock-history","bg":"#EDE9FE","color":"#7C3AED","label":"HE reportadas","value":round(float(reportadas),1),"sub":"horas reportadas en el corte"},
+        {"icon":"bi-check-circle-fill","bg":"#DCFCE7","color":"#16A34A","label":"HE aprobadas","value":round(float(aprobadas),1),"sub":"horas aprobadas por NEO en el corte"},
         {"icon":"bi-hourglass-split","bg":"#FEF3C7","color":"#D97706","label":"HE pendientes","value":round(float(pendientes),1),"sub":"horas por validar NEO"},
     ]
 
