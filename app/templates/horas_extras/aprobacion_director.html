@@ -5,183 +5,243 @@
 {% block head %}
 <style>
 /* ── layout ── */
-.ad-wrap { max-width: 1400px; margin: 0 auto; padding: 24px 20px 60px; }
+.ad-wrap { max-width: 1480px; margin: 0 auto; padding: 24px 20px 60px; }
 
 /* ── cabecera ── */
 .ad-head {
-    background: linear-gradient(135deg, #0D3B3E 0%, #164e52 100%);
-    color: #fff; border-radius: 14px; padding: 20px 24px; margin-bottom: 20px;
-    display: flex; align-items: center; gap: 16px; flex-wrap: wrap;
-    box-shadow: 0 4px 16px rgba(13,59,62,.25);
+    background: linear-gradient(135deg, #0D3B3E 0%, #1a5c61 100%);
+    color: #fff; border-radius: 16px; padding: 22px 28px; margin-bottom: 20px;
+    display: flex; align-items: center; gap: 18px; flex-wrap: wrap;
+    box-shadow: 0 6px 24px rgba(13,59,62,.3);
 }
 .ad-head-icon {
-    width: 48px; height: 48px; border-radius: 12px;
-    background: rgba(255,255,255,.12); display: flex; align-items: center; justify-content: center;
-    font-size: 1.5rem; flex-shrink: 0;
+    width: 52px; height: 52px; border-radius: 14px;
+    background: rgba(255,255,255,.13); display: flex; align-items: center; justify-content: center;
+    font-size: 1.6rem; flex-shrink: 0; border: 1px solid rgba(255,255,255,.15);
 }
-.ad-head h4 { margin: 0; font-weight: 800; font-size: 1.1rem; }
-.ad-head p  { margin: 3px 0 0; font-size: .78rem; opacity: .7; }
+.ad-head h4 { margin: 0; font-weight: 800; font-size: 1.15rem; letter-spacing: -.2px; }
+.ad-head p  { margin: 4px 0 0; font-size: .8rem; opacity: .65; }
 .ad-badge {
-    margin-left: auto; background: rgba(255,255,255,.15); border: 1px solid rgba(255,255,255,.2);
-    border-radius: 24px; padding: 7px 18px; font-weight: 800; font-size: .9rem;
-    display: flex; align-items: center; gap: 7px; white-space: nowrap;
+    margin-left: auto; background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.18);
+    border-radius: 28px; padding: 8px 20px; font-weight: 800; font-size: .92rem;
+    display: flex; align-items: center; gap: 8px; white-space: nowrap;
+    backdrop-filter: blur(4px);
 }
-.ad-badge-dot { width: 8px; height: 8px; border-radius: 50%; background: #fbbf24; animation: pulse 2s infinite; }
-@keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.4} }
+.ad-badge-dot { width: 9px; height: 9px; border-radius: 50%; background: #fbbf24; animation: pulse 2s infinite; flex-shrink: 0; }
+@keyframes pulse { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:.5;transform:scale(.8)} }
 
-/* ── tarjetas ── */
+/* ── tarjetas resumen ── */
 .ad-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 14px; margin-bottom: 20px; }
 
 .ad-stat {
-    background: #fff; border-radius: 14px; padding: 20px 22px;
-    display: flex; flex-direction: column; gap: 2px;
+    background: #fff; border-radius: 16px; padding: 20px 22px;
+    display: flex; flex-direction: column; gap: 0;
     border: 1px solid #e5e7eb;
-    box-shadow: 0 2px 8px rgba(0,0,0,.05);
+    box-shadow: 0 2px 10px rgba(0,0,0,.05);
     position: relative; overflow: hidden;
-    transition: transform .15s, box-shadow .15s;
+    transition: transform .18s ease, box-shadow .18s ease;
+    cursor: default;
 }
-.ad-stat:hover { transform: translateY(-2px); box-shadow: 0 6px 20px rgba(0,0,0,.08); }
-
+.ad-stat:hover { transform: translateY(-3px); box-shadow: 0 10px 28px rgba(0,0,0,.1); }
 .ad-stat::before {
-    content: ""; position: absolute; top: 0; left: 0; right: 0; height: 3px;
+    content: ""; position: absolute; top: 0; left: 0; right: 0; height: 4px;
 }
-.ad-stat.pend::before { background: linear-gradient(90deg, #f59e0b, #fcd34d); }
+.ad-stat.pend::before { background: linear-gradient(90deg, #f59e0b, #fde68a); }
 .ad-stat.apro::before { background: linear-gradient(90deg, #16a34a, #4ade80); }
 .ad-stat.rech::before { background: linear-gradient(90deg, #dc2626, #f87171); }
 
-.ad-stat-top { display: flex; align-items: flex-start; justify-content: space-between; margin-bottom: 8px; }
-.ad-stat-label { font-size: .68rem; font-weight: 700; text-transform: uppercase; letter-spacing: .5px; color: #9ca3af; }
-.ad-stat-ico {
-    width: 36px; height: 36px; border-radius: 10px; display: flex; align-items: center; justify-content: center;
-    font-size: 1rem; flex-shrink: 0;
+/* fondo decorativo */
+.ad-stat::after {
+    content: ""; position: absolute; right: -16px; bottom: -16px;
+    width: 90px; height: 90px; border-radius: 50%;
+    opacity: .06;
 }
-.pend .ad-stat-ico { background: #fef3c7; color: #d97706; }
-.apro .ad-stat-ico { background: #dcfce7; color: #16a34a; }
-.rech .ad-stat-ico { background: #fee2e2; color: #dc2626; }
+.ad-stat.pend::after { background: #f59e0b; }
+.ad-stat.apro::after { background: #16a34a; }
+.ad-stat.rech::after { background: #dc2626; }
 
-.ad-stat-val { font-size: 2.2rem; font-weight: 900; line-height: 1; font-variant-numeric: tabular-nums; letter-spacing: -1px; }
-.pend .ad-stat-val { color: #d97706; }
-.apro .ad-stat-val { color: #15803d; }
-.rech .ad-stat-val { color: #dc2626; }
+.ad-stat-top { display: flex; align-items: flex-start; justify-content: space-between; margin-bottom: 10px; }
+.ad-stat-label { font-size: .68rem; font-weight: 700; text-transform: uppercase; letter-spacing: .5px; color: #9ca3af; padding-top: 2px; }
+.ad-stat-ico {
+    width: 38px; height: 38px; border-radius: 11px; display: flex; align-items: center; justify-content: center;
+    font-size: 1.1rem; flex-shrink: 0;
+}
+.pend .ad-stat-ico { background: #fef9ec; color: #d97706; border: 1px solid #fde68a; }
+.apro .ad-stat-ico { background: #f0fdf4; color: #16a34a; border: 1px solid #bbf7d0; }
+.rech .ad-stat-ico { background: #fff5f5; color: #dc2626; border: 1px solid #fecaca; }
 
-.ad-stat-sub { font-size: .72rem; color: #6b7280; margin-top: 4px; }
-.ad-stat-sub strong { color: #374151; }
+/* horas = número GRANDE */
+.ad-stat-hrs { font-size: 2.4rem; font-weight: 900; line-height: 1; font-variant-numeric: tabular-nums; letter-spacing: -1.5px; }
+.pend .ad-stat-hrs { color: #d97706; }
+.apro .ad-stat-hrs { color: #15803d; }
+.rech .ad-stat-hrs { color: #dc2626; }
+
+.ad-stat-hrs-lbl { font-size: .68rem; color: #9ca3af; font-weight: 600; text-transform: uppercase; letter-spacing: .4px; margin-bottom: 6px; margin-top: 2px; }
+
+/* registros = chip pequeño */
+.ad-stat-regs {
+    display: inline-flex; align-items: center; gap: 5px;
+    background: #f3f4f6; border-radius: 20px; padding: 3px 10px;
+    font-size: .72rem; font-weight: 700; color: #374151;
+    margin-bottom: 10px; width: fit-content;
+}
+.ad-stat-regs i { font-size: .7rem; opacity: .7; }
 
 .ad-hist-btn {
-    margin-top: 14px; align-self: flex-start;
-    font-size: .72rem; padding: 5px 12px; border-radius: 20px; font-weight: 600;
-    display: flex; align-items: center; gap: 5px;
-    text-decoration: none; cursor: pointer;
-    transition: background .15s, color .15s;
+    margin-top: 4px; align-self: flex-start;
+    font-size: .72rem; padding: 5px 13px; border-radius: 20px; font-weight: 600;
+    display: inline-flex; align-items: center; gap: 5px;
+    cursor: pointer; transition: all .15s; border: none; background: transparent;
 }
-.apro .ad-hist-btn { border: 1px solid #16a34a; color: #16a34a; background: transparent; }
+.apro .ad-hist-btn { border: 1.5px solid #16a34a; color: #15803d; }
 .apro .ad-hist-btn:hover { background: #16a34a; color: #fff; }
-.rech .ad-hist-btn { border: 1px solid #dc2626; color: #dc2626; background: transparent; }
+.rech .ad-hist-btn { border: 1.5px solid #dc2626; color: #dc2626; }
 .rech .ad-hist-btn:hover { background: #dc2626; color: #fff; }
+
+/* ── filtros ── */
+.ad-filters {
+    background: #fff; border: 1px solid #e5e7eb; border-radius: 14px;
+    padding: 14px 18px; margin-bottom: 12px;
+    box-shadow: 0 1px 4px rgba(0,0,0,.04);
+}
+.ad-filters-title {
+    font-size: .7rem; font-weight: 700; text-transform: uppercase; letter-spacing: .5px;
+    color: #6b7280; margin-bottom: 10px; display: flex; align-items: center; gap: 6px;
+}
+.ad-filters-row { display: flex; gap: 10px; flex-wrap: wrap; align-items: flex-end; }
+.ad-fgroup { display: flex; flex-direction: column; gap: 4px; min-width: 160px; flex: 1; }
+.ad-fgroup label { font-size: .7rem; font-weight: 600; color: #6b7280; text-transform: uppercase; letter-spacing: .3px; }
+.ad-fgroup input, .ad-fgroup select {
+    border: 1px solid #d1d5db; border-radius: 9px; padding: 7px 11px;
+    font-size: .82rem; color: #111827; background: #f9fafb;
+    transition: border-color .15s, box-shadow .15s; outline: none;
+    height: 36px;
+}
+.ad-fgroup input:focus, .ad-fgroup select:focus {
+    border-color: #0D3B3E; box-shadow: 0 0 0 3px rgba(13,59,62,.12); background: #fff;
+}
+.ad-filter-btns { display: flex; gap: 8px; align-items: flex-end; padding-bottom: 1px; flex-shrink: 0; }
+.ad-filter-active { font-size: .72rem; color: #0D3B3E; font-weight: 700; display: none; align-items: center; gap: 4px; }
+.ad-filter-active.show { display: flex; }
 
 /* ── toolbar ── */
 .ad-toolbar {
     display: flex; gap: 8px; align-items: center; flex-wrap: wrap;
     background: #f9fafb; border: 1px solid #e5e7eb; border-radius: 10px;
-    padding: 10px 14px; margin-bottom: 10px;
+    padding: 10px 16px; margin-bottom: 10px;
 }
-.ad-sel-info { font-size: .78rem; color: #6b7280; }
-.ad-sel-info span { font-weight: 700; color: #111827; }
+.ad-sel-info { font-size: .8rem; color: #6b7280; }
+.ad-sel-info strong { color: #111827; }
+.ad-match-info { font-size: .75rem; color: #0D3B3E; font-weight: 600; }
 
-/* ── tabla pendientes ── */
-.ad-card { background: #fff; border: 1px solid #e5e7eb; border-radius: 12px; overflow: hidden; box-shadow: 0 1px 4px rgba(0,0,0,.04); }
-.ad-table-wrap { overflow: auto; max-height: 58vh; }
-.ad-table { width: 100%; border-collapse: collapse; font-size: .78rem; }
+/* ── tabla ── */
+.ad-card { background: #fff; border: 1px solid #e5e7eb; border-radius: 14px; overflow: hidden; box-shadow: 0 2px 8px rgba(0,0,0,.05); }
+.ad-table-wrap { overflow: auto; max-height: 62vh; }
+.ad-table { width: 100%; border-collapse: collapse; font-size: .82rem; }
 .ad-table th {
-    position: sticky; top: 0; background: #1f2937; color: #f9fafb;
-    font-weight: 700; font-size: .67rem; text-transform: uppercase; letter-spacing: .4px;
-    padding: 10px 12px; white-space: nowrap; z-index: 1;
+    position: sticky; top: 0; background: #1a2d35; color: #e5e7eb;
+    font-weight: 700; font-size: .7rem; text-transform: uppercase; letter-spacing: .4px;
+    padding: 11px 14px; white-space: nowrap; z-index: 1;
 }
-.ad-table th:first-child { background: #1f2937; }
-.ad-table td { padding: 9px 12px; border-bottom: 1px solid #f3f4f6; vertical-align: middle; }
+.ad-table th.sortable { cursor: pointer; user-select: none; }
+.ad-table th.sortable:hover { background: #22404a; }
+.ad-table th .sort-ico { opacity: .4; margin-left: 4px; font-size: .6rem; }
+.ad-table th.asc .sort-ico::before  { content: "▲"; opacity:1; }
+.ad-table th.desc .sort-ico::before { content: "▼"; opacity:1; }
+.ad-table td { padding: 11px 14px; border-bottom: 1px solid #f3f4f6; vertical-align: middle; }
 .ad-table tr:last-child td { border-bottom: none; }
-.ad-table tr:hover td { background: #f9fafb; }
+.ad-table tr:hover td { background: #f8fffe; }
 .ad-table td.num { text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }
-.ad-table td.txt { min-width: 150px; max-width: 240px; white-space: normal; line-height: 1.4; }
-.ad-table td input[type=checkbox] { width: 15px; height: 15px; cursor: pointer; accent-color: #0D3B3E; }
+.ad-table td.txt { min-width: 150px; max-width: 260px; white-space: normal; line-height: 1.4; font-size: .78rem; color: #374151; }
+.ad-table td input[type=checkbox] { width: 16px; height: 16px; cursor: pointer; accent-color: #0D3B3E; }
+
+.ad-row-sel td { background: #f0fdf4 !important; }
 
 .hrs-pill {
-    display: inline-block; background: #f0fdf4; color: #15803d;
-    border: 1px solid #bbf7d0; border-radius: 12px;
-    padding: 1px 8px; font-weight: 700; font-size: .78rem;
+    display: inline-block; background: #ecfdf5; color: #065f46;
+    border: 1px solid #a7f3d0; border-radius: 14px;
+    padding: 2px 10px; font-weight: 800; font-size: .8rem;
     font-variant-numeric: tabular-nums;
 }
-.ad-empty { padding: 56px 20px; text-align: center; color: #9ca3af; }
-.ad-empty-ico { font-size: 2.5rem; margin-bottom: 10px; color: #d1fae5; }
-.ad-empty p { margin: 0; font-weight: 600; color: #6b7280; }
+.rep-name { font-weight: 700; color: #0D3B3E; white-space: nowrap; }
+.ced-mono { font-family: monospace; font-size: .8rem; color: #374151; }
 
-/* ── modal rechazo ── */
+.ad-empty { padding: 60px 20px; text-align: center; color: #9ca3af; }
+.ad-empty-ico { font-size: 3rem; margin-bottom: 12px; opacity: .5; }
+.ad-empty p  { margin: 0; font-weight: 600; font-size: .9rem; }
+.ad-empty small { color: #d1d5db; }
+
+/* ── highlight búsqueda ── */
+mark { background: #fef08a; color: #713f12; border-radius: 3px; padding: 0 2px; }
+
+/* ── modales ── */
 .ad-modal { position: fixed; inset: 0; background: rgba(0,0,0,.5); display: none; align-items: center; justify-content: center; z-index: 1050; padding: 16px; }
 .ad-modal.open { display: flex; }
-.ad-modal-box { background: #fff; border-radius: 16px; padding: 24px; width: min(480px, 100%); box-shadow: 0 20px 60px rgba(0,0,0,.2); }
-.ad-modal-box h6 { font-weight: 800; margin-bottom: 4px; font-size: 1rem; }
+.ad-modal-box { background: #fff; border-radius: 18px; padding: 26px; width: min(500px, 100%); box-shadow: 0 24px 60px rgba(0,0,0,.2); }
+.ad-modal-box h6 { font-weight: 800; margin: 0 0 6px; font-size: 1rem; }
 
-/* ── modal historial ── */
+/* modal historial */
 .ad-hist-box {
-    background: #fff; border-radius: 16px; padding: 0;
-    width: min(1150px, calc(100vw - 32px)); max-height: 92vh;
+    background: #fff; border-radius: 18px; padding: 0;
+    width: min(1200px, calc(100vw - 32px)); max-height: 92vh;
     display: flex; flex-direction: column;
-    box-shadow: 0 20px 60px rgba(0,0,0,.2); overflow: hidden;
+    box-shadow: 0 24px 60px rgba(0,0,0,.22); overflow: hidden;
 }
 .ad-hist-header {
-    background: linear-gradient(135deg, #0D3B3E 0%, #164e52 100%);
-    color: #fff; padding: 20px 24px; display: flex; align-items: center; gap: 12px;
+    background: linear-gradient(135deg, #0D3B3E 0%, #1a5c61 100%);
+    color: #fff; padding: 20px 26px; display: flex; align-items: center; gap: 12px;
+    flex-shrink: 0;
 }
 .ad-hist-header h5 { margin: 0; font-weight: 800; font-size: 1rem; }
 .ad-hist-body { padding: 20px 24px; display: flex; flex-direction: column; flex: 1; overflow: hidden; }
-
-.ad-hist-tabs { display: flex; gap: 6px; margin-bottom: 16px; background: #f3f4f6; border-radius: 10px; padding: 4px; }
+.ad-hist-tabs { display: flex; gap: 6px; margin-bottom: 16px; background: #f3f4f6; border-radius: 12px; padding: 4px; flex-shrink: 0; }
 .ad-hist-tab {
-    flex: 1; padding: 7px 14px; border-radius: 7px; border: none; background: transparent;
-    font-size: .78rem; font-weight: 700; cursor: pointer; color: #6b7280;
-    display: flex; align-items: center; justify-content: center; gap: 5px;
-    transition: all .15s;
+    flex: 1; padding: 8px 14px; border-radius: 9px; border: none; background: transparent;
+    font-size: .8rem; font-weight: 700; cursor: pointer; color: #6b7280;
+    display: flex; align-items: center; justify-content: center; gap: 6px; transition: all .15s;
 }
-.ad-hist-tab.active { background: #fff; color: #0D3B3E; box-shadow: 0 1px 4px rgba(0,0,0,.1); }
+.ad-hist-tab.active { background: #fff; box-shadow: 0 1px 6px rgba(0,0,0,.1); }
 .ad-hist-tab.active.apro { color: #15803d; }
 .ad-hist-tab.active.rech { color: #dc2626; }
-
-.ad-hist-scroll { overflow: auto; flex: 1; border-radius: 10px; border: 1px solid #e5e7eb; }
-.ad-hist-tbl { width: 100%; border-collapse: collapse; font-size: .78rem; }
+.ad-hist-tab.active.todo { color: #0D3B3E; }
+.ad-hist-scroll { overflow: auto; flex: 1; border-radius: 12px; border: 1px solid #e5e7eb; }
+.ad-hist-tbl { width: 100%; border-collapse: collapse; font-size: .8rem; }
 .ad-hist-tbl th {
     position: sticky; top: 0; background: #374151; color: #f9fafb;
-    font-size: .67rem; font-weight: 700; text-transform: uppercase; letter-spacing: .4px;
-    padding: 10px 12px; white-space: nowrap; z-index: 1;
+    font-size: .68rem; font-weight: 700; text-transform: uppercase; letter-spacing: .4px;
+    padding: 11px 14px; white-space: nowrap; z-index: 1;
 }
-.ad-hist-tbl td { padding: 9px 12px; border-bottom: 1px solid #f3f4f6; vertical-align: middle; }
+.ad-hist-tbl td { padding: 10px 14px; border-bottom: 1px solid #f3f4f6; vertical-align: middle; }
 .ad-hist-tbl tr:last-child td { border-bottom: none; }
 .ad-hist-tbl tr:hover td { background: #f9fafb; }
 .ad-hist-tbl td.num { text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }
-.ad-hist-footer { display: flex; justify-content: space-between; align-items: center; margin-top: 14px; }
+.ad-hist-footer { display: flex; justify-content: space-between; align-items: center; margin-top: 14px; flex-shrink: 0; }
 .ad-hist-cnt { font-size: .78rem; color: #6b7280; }
 
-/* ── badges estado ── */
-.badge-est {
-    display: inline-block; padding: 3px 10px; border-radius: 20px;
-    font-size: .65rem; font-weight: 700; white-space: nowrap; letter-spacing: .2px;
-}
-.be-pend    { background: #fef3c7; color: #92400e; border: 1px solid #fde68a; }
-.be-conf    { background: #d1fae5; color: #065f46; border: 1px solid #a7f3d0; }
-.be-noconf  { background: #fee2e2; color: #991b1b; border: 1px solid #fecaca; }
-.be-desc    { background: #ede9fe; color: #4c1d95; border: 1px solid #ddd6fe; }
-.be-rech    { background: #fff1f2; color: #9f1239; border: 1px solid #fecdd3; }
+/* badges */
+.badge-est { display: inline-block; padding: 3px 10px; border-radius: 20px; font-size: .67rem; font-weight: 700; white-space: nowrap; letter-spacing: .2px; }
+.be-pend   { background: #fef3c7; color: #92400e; border: 1px solid #fde68a; }
+.be-conf   { background: #d1fae5; color: #065f46; border: 1px solid #a7f3d0; }
+.be-noconf { background: #fee2e2; color: #991b1b; border: 1px solid #fecaca; }
+.be-desc   { background: #ede9fe; color: #4c1d95; border: 1px solid #ddd6fe; }
+.be-rech   { background: #fff1f2; color: #9f1239; border: 1px solid #fecdd3; }
+
+/* scrollbar fino */
+.ad-table-wrap::-webkit-scrollbar, .ad-hist-scroll::-webkit-scrollbar { width: 6px; height: 6px; }
+.ad-table-wrap::-webkit-scrollbar-track, .ad-hist-scroll::-webkit-scrollbar-track { background: #f1f5f9; }
+.ad-table-wrap::-webkit-scrollbar-thumb, .ad-hist-scroll::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 3px; }
 </style>
 {% endblock %}
 
 {% block content %}
 <div class="ad-wrap">
 
-    <!-- cabecera -->
+    <!-- ── cabecera ── -->
     <div class="ad-head">
         <div class="ad-head-icon"><i class="bi bi-person-check-fill"></i></div>
         <div>
             <h4>Aprobación de horas extras</h4>
-            <p>Horas reportadas por tus coordinadores. Al aprobarlas pasan a revisión de NEO; si las rechazas, vuelven al coordinador.</p>
+            <p>Horas reportadas por tus coordinadores · Al aprobar pasan a revisión de NEO · Al rechazar vuelven al coordinador</p>
         </div>
         <div class="ad-badge">
             <span class="ad-badge-dot"></span>
@@ -189,26 +249,29 @@
         </div>
     </div>
 
-    <!-- tarjetas resumen -->
+    <!-- ── tarjetas resumen ── -->
     <div class="ad-stats">
+
         <div class="ad-stat pend">
             <div class="ad-stat-top">
                 <span class="ad-stat-label">Pendientes por aprobar</span>
                 <div class="ad-stat-ico"><i class="bi bi-hourglass-split"></i></div>
             </div>
-            <div class="ad-stat-val" id="statPendCnt">—</div>
-            <div class="ad-stat-sub">registros · <strong><span id="statPendHrs">—</span> horas</strong> reportadas</div>
+            <div class="ad-stat-hrs" id="statPendHrs">—</div>
+            <div class="ad-stat-hrs-lbl">horas reportadas</div>
+            <div class="ad-stat-regs"><i class="bi bi-files"></i> <span id="statPendCnt">—</span> registros</div>
         </div>
 
         <div class="ad-stat apro">
             <div class="ad-stat-top">
-                <span class="ad-stat-label">Aprobadas y enviadas a NEO</span>
+                <span class="ad-stat-label">Aprobadas · enviadas a NEO</span>
                 <div class="ad-stat-ico"><i class="bi bi-check-circle-fill"></i></div>
             </div>
-            <div class="ad-stat-val" id="statAproCnt">—</div>
-            <div class="ad-stat-sub">registros · <strong><span id="statAproHrs">—</span> horas</strong> reportadas</div>
+            <div class="ad-stat-hrs" id="statAproHrs">—</div>
+            <div class="ad-stat-hrs-lbl">horas reportadas</div>
+            <div class="ad-stat-regs"><i class="bi bi-files"></i> <span id="statAproCnt">—</span> registros</div>
             <button class="ad-hist-btn" onclick="abrirHistorial('aprobadas')">
-                <i class="bi bi-clock-history"></i> Ver historial de aprobadas
+                <i class="bi bi-clock-history"></i> Ver historial
             </button>
         </div>
 
@@ -217,40 +280,101 @@
                 <span class="ad-stat-label">Rechazadas</span>
                 <div class="ad-stat-ico"><i class="bi bi-x-circle-fill"></i></div>
             </div>
-            <div class="ad-stat-val" id="statRechCnt">—</div>
-            <div class="ad-stat-sub">registros devueltos al coordinador</div>
+            <div class="ad-stat-hrs" id="statRechCnt">—</div>
+            <div class="ad-stat-hrs-lbl">registros devueltos al coordinador</div>
+            <div class="ad-stat-regs" style="visibility:hidden;"><i class="bi bi-files"></i> — </div>
             <button class="ad-hist-btn" onclick="abrirHistorial('rechazadas')">
-                <i class="bi bi-clock-history"></i> Ver historial de rechazadas
+                <i class="bi bi-clock-history"></i> Ver historial
             </button>
+        </div>
+
+    </div>
+
+    <!-- ── filtros ── -->
+    <div class="ad-filters">
+        <div class="ad-filters-title">
+            <i class="bi bi-funnel-fill"></i> Filtrar registros pendientes
+            <span class="ad-filter-active" id="filtroActivo"><i class="bi bi-check-circle-fill"></i> Filtro activo</span>
+        </div>
+        <div class="ad-filters-row">
+            <div class="ad-fgroup" style="max-width:150px;">
+                <label>Desde</label>
+                <input type="date" id="fDesde" oninput="aplicarFiltros()">
+            </div>
+            <div class="ad-fgroup" style="max-width:150px;">
+                <label>Hasta</label>
+                <input type="date" id="fHasta" oninput="aplicarFiltros()">
+            </div>
+            <div class="ad-fgroup" style="max-width:170px;">
+                <label>Cédula</label>
+                <input type="text" id="fCedula" placeholder="Buscar cédula…" oninput="aplicarFiltros()">
+            </div>
+            <div class="ad-fgroup">
+                <label>Nombre</label>
+                <input type="text" id="fNombre" placeholder="Buscar nombre…" oninput="aplicarFiltros()">
+            </div>
+            <div class="ad-fgroup" style="max-width:220px;">
+                <label>Concepto / Tipo HE</label>
+                <select id="fConcepto" onchange="aplicarFiltros()">
+                    <option value="">Todos los conceptos</option>
+                </select>
+            </div>
+            <div class="ad-fgroup" style="max-width:200px;">
+                <label>Reportado por</label>
+                <select id="fReportado" onchange="aplicarFiltros()">
+                    <option value="">Todos los coordinadores</option>
+                </select>
+            </div>
+            <div class="ad-filter-btns">
+                <button class="btn btn-sm btn-outline-secondary" onclick="limpiarFiltros()" style="border-radius:9px;height:36px;font-size:.8rem;">
+                    <i class="bi bi-x-lg me-1"></i>Limpiar
+                </button>
+            </div>
         </div>
     </div>
 
-    <!-- toolbar -->
+    <!-- ── toolbar ── -->
     <div class="ad-toolbar">
-        <button class="btn btn-sm btn-outline-secondary" onclick="seleccionarTodo()" style="border-radius:7px;font-size:.78rem;border-color:#d1d5db;">
+        <button class="btn btn-sm btn-outline-secondary" onclick="seleccionarTodo()" style="border-radius:8px;font-size:.8rem;border-color:#d1d5db;">
             <i class="bi bi-check2-all me-1"></i><span id="lblSelTodo">Seleccionar todo</span>
         </button>
-        <div class="ad-sel-info"><span id="adSel">0</span> seleccionado(s) · <span id="adSelHrs">0</span> h</div>
+        <div class="ad-sel-info">
+            <strong id="adSel">0</strong> seleccionado(s) ·
+            <strong id="adSelHrs">0</strong> h seleccionadas
+        </div>
+        <span class="ad-match-info" id="matchInfo"></span>
         <div class="ms-auto" style="display:flex;gap:8px;">
-            <button id="btnRechazar" class="btn btn-sm btn-outline-danger fw-semibold" onclick="abrirRechazo()" disabled style="border-radius:8px;">
+            <button id="btnRechazar" class="btn btn-sm btn-outline-danger fw-semibold" onclick="abrirRechazo()" disabled style="border-radius:9px;padding:6px 16px;">
                 <i class="bi bi-x-circle me-1"></i>Rechazar
             </button>
-            <button id="btnAprobar" class="btn btn-sm btn-success fw-bold" onclick="aprobar()" disabled style="border-radius:8px;padding:6px 18px;">
+            <button id="btnAprobar" class="btn btn-sm btn-success fw-bold" onclick="aprobar()" disabled style="border-radius:9px;padding:6px 20px;">
                 <i class="bi bi-check-circle me-1"></i>Aprobar y enviar a NEO
             </button>
         </div>
     </div>
 
-    <!-- tabla pendientes -->
+    <!-- ── tabla ── -->
     <div class="ad-card">
         <div class="ad-table-wrap">
-            <table class="ad-table">
+            <table class="ad-table" id="tablaHE">
                 <thead>
                     <tr>
-                        <th style="width:34px;"><input type="checkbox" id="chkTodos" onchange="seleccionarTodo(this.checked)" style="accent-color:#fff;"></th>
-                        <th>Reportado por</th><th>Fecha labor</th><th>Cédula</th><th>Nombre</th><th>Recurso</th>
-                        <th>Concepto</th><th>Hrs rep.</th><th>Hrs comp.</th><th>Inicio</th><th>Fin</th>
-                        <th>Justificación</th><th>Observación</th><th>Reportado el</th>
+                        <th style="width:34px;padding:11px 10px 11px 14px;">
+                            <input type="checkbox" id="chkTodos" onchange="seleccionarTodo(this.checked)" style="accent-color:#4ade80;">
+                        </th>
+                        <th class="sortable" data-col="reportado_por" onclick="ordenar(this)">Reportado por <span class="sort-ico"></span></th>
+                        <th class="sortable" data-col="fecha_labor" onclick="ordenar(this)">Fecha labor <span class="sort-ico"></span></th>
+                        <th>Cédula</th>
+                        <th class="sortable" data-col="nombre" onclick="ordenar(this)">Nombre <span class="sort-ico"></span></th>
+                        <th>Recurso</th>
+                        <th>Concepto / Tipo</th>
+                        <th class="sortable" data-col="horas_reportadas" onclick="ordenar(this)">Hrs rep. <span class="sort-ico"></span></th>
+                        <th>Hrs comp.</th>
+                        <th>Inicio</th>
+                        <th>Fin</th>
+                        <th>Justificación</th>
+                        <th>Observación</th>
+                        <th class="sortable" data-col="fecha_reporte" onclick="ordenar(this)">Reportado el <span class="sort-ico"></span></th>
                     </tr>
                 </thead>
                 <tbody id="adBody">
@@ -261,22 +385,22 @@
     </div>
 </div>
 
-<!-- modal rechazo -->
+<!-- ── modal rechazo ── -->
 <div class="ad-modal" id="modalRechazo">
     <div class="ad-modal-box">
-        <h6><i class="bi bi-x-circle text-danger me-2"></i>Rechazar <span id="rchCnt">0</span> registro(s)</h6>
-        <p style="font-size:.8rem;color:#6b7280;margin-bottom:12px;">El coordinador verá este motivo y podrá corregir y volver a enviar.</p>
-        <textarea id="rchMotivo" rows="3" class="form-control" placeholder="Motivo del rechazo (obligatorio)" style="border-radius:8px;"></textarea>
-        <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px;">
-            <button class="btn btn-sm btn-outline-secondary" onclick="cerrarRechazo()" style="border-radius:8px;">Cancelar</button>
-            <button class="btn btn-sm btn-danger fw-bold" onclick="rechazar()" style="border-radius:8px;padding:6px 18px;">
+        <h6><i class="bi bi-x-circle-fill text-danger me-2"></i>Rechazar <span id="rchCnt">0</span> registro(s)</h6>
+        <p style="font-size:.82rem;color:#6b7280;margin-bottom:14px;">El coordinador verá este motivo y podrá corregir y volver a enviar.</p>
+        <textarea id="rchMotivo" rows="4" class="form-control" placeholder="Describe el motivo del rechazo…" style="border-radius:10px;font-size:.85rem;"></textarea>
+        <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:16px;">
+            <button class="btn btn-sm btn-outline-secondary" onclick="cerrarRechazo()" style="border-radius:9px;">Cancelar</button>
+            <button class="btn btn-sm btn-danger fw-bold" onclick="rechazar()" style="border-radius:9px;padding:6px 20px;">
                 <i class="bi bi-x-circle me-1"></i>Rechazar
             </button>
         </div>
     </div>
 </div>
 
-<!-- modal historial -->
+<!-- ── modal historial ── -->
 <div class="ad-modal" id="modalHistorial">
     <div class="ad-hist-box">
         <div class="ad-hist-header">
@@ -292,7 +416,7 @@
                 <button class="ad-hist-tab rech" id="tabRech" onclick="filtrarHistorial('rechazadas')">
                     <i class="bi bi-x-circle-fill"></i> Rechazadas
                 </button>
-                <button class="ad-hist-tab" id="tabTodo" onclick="filtrarHistorial('')">
+                <button class="ad-hist-tab todo" id="tabTodo" onclick="filtrarHistorial('')">
                     <i class="bi bi-list-ul"></i> Todas
                 </button>
             </div>
@@ -313,7 +437,7 @@
             </div>
             <div class="ad-hist-footer">
                 <span class="ad-hist-cnt" id="histConteo"></span>
-                <button class="btn btn-sm btn-outline-secondary" onclick="cerrarHistorial()" style="border-radius:8px;">Cerrar</button>
+                <button class="btn btn-sm btn-outline-secondary" onclick="cerrarHistorial()" style="border-radius:9px;">Cerrar</button>
             </div>
         </div>
     </div>
@@ -322,11 +446,16 @@
 
 {% block scripts %}
 <script>
-let _registros  = [];
+/* ── estado global ── */
+let _registros  = [];   // todos los pendientes del servidor
+let _filtrados  = [];   // después de filtros locales
 let _histData   = [];
 let _histFiltro = "aprobadas";
+let _sortCol    = "fecha_labor";
+let _sortDir    = "desc";
 const _sel = new Set();
 
+/* ── utilidades ── */
 function _esc(v) {
     return String(v ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 }
@@ -341,14 +470,19 @@ function _fechaHora(str) {
     const p = d.split("-");
     return `${p[2]}/${p[1]}/${p[0]} ${(t||"").substring(0,5)}`;
 }
+function _fmtHrs(n) {
+    return parseFloat(n || 0).toLocaleString("es-CO", {minimumFractionDigits:0, maximumFractionDigits:2});
+}
 function _toast(msg, tipo) {
     if (typeof mostrarToast === "function") return mostrarToast(msg, tipo); alert(msg);
 }
-function _fmtHrs(n) {
-    return parseFloat(n || 0).toLocaleString("es-CO", {minimumFractionDigits: 0, maximumFractionDigits: 2});
+function _hl(texto, busq) {
+    if (!busq) return _esc(texto);
+    const re = new RegExp(`(${busq.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")})`, "gi");
+    return _esc(texto).replace(re, "<mark>$1</mark>");
 }
 
-/* ── ESTADOS badge ── */
+/* ── BADGES ── */
 const _BADGE = {
     "PENDIENTE":          ["be-pend",   "Pendiente NEO"],
     "CONFORME":           ["be-conf",   "Conforme"],
@@ -375,67 +509,155 @@ async function cargarStats() {
     } catch(e) {}
 }
 
-/* ── PENDIENTES ── */
+/* ── CARGA PRINCIPAL ── */
 async function cargar() {
     const r = await fetch("/api/he/aprobacion-director");
     const d = await r.json();
     _registros = d.ok ? d.registros : [];
     _sel.clear();
-    render();
+    _poblarSelectores();
+    aplicarFiltros();
     cargarStats();
 }
 
-function render() {
+/* ── poblar selects de filtro ── */
+function _poblarSelectores() {
+    const conceptos   = [...new Set(_registros.map(r => r.tipo_he).filter(Boolean))].sort();
+    const reportadoBy = [...new Set(_registros.map(r => r.reportado_por).filter(Boolean))].sort();
+
+    const selC = document.getElementById("fConcepto");
+    const selR = document.getElementById("fReportado");
+    const valC = selC.value, valR = selR.value;
+
+    selC.innerHTML = `<option value="">Todos los conceptos</option>` + conceptos.map(c => `<option value="${_esc(c)}"${c===valC?" selected":""}>${_esc(c)}</option>`).join("");
+    selR.innerHTML = `<option value="">Todos los coordinadores</option>` + reportadoBy.map(c => `<option value="${_esc(c)}"${c===valR?" selected":""}>${_esc(c)}</option>`).join("");
+}
+
+/* ── FILTROS ── */
+function _valFiltro(id) { return (document.getElementById(id)?.value || "").trim(); }
+
+function aplicarFiltros() {
+    const fDesde    = _valFiltro("fDesde");
+    const fHasta    = _valFiltro("fHasta");
+    const fCedula   = _valFiltro("fCedula").toLowerCase();
+    const fNombre   = _valFiltro("fNombre").toLowerCase();
+    const fConcepto = _valFiltro("fConcepto");
+    const fRepBy    = _valFiltro("fReportado");
+
+    const activo = fDesde || fHasta || fCedula || fNombre || fConcepto || fRepBy;
+    document.getElementById("filtroActivo").classList.toggle("show", !!activo);
+
+    _filtrados = _registros.filter(r => {
+        if (fDesde && r.fecha_labor < fDesde) return false;
+        if (fHasta && r.fecha_labor > fHasta) return false;
+        if (fCedula && !String(r.cedula||"").toLowerCase().includes(fCedula)) return false;
+        if (fNombre && !String(r.nombre||"").toLowerCase().includes(fNombre)) return false;
+        if (fConcepto && r.tipo_he !== fConcepto) return false;
+        if (fRepBy && r.reportado_por !== fRepBy) return false;
+        return true;
+    });
+
+    _ordenarFiltrados();
+    render(fNombre || fCedula);
+}
+
+function limpiarFiltros() {
+    ["fDesde","fHasta","fCedula","fNombre"].forEach(id => { const el = document.getElementById(id); if(el) el.value=""; });
+    ["fConcepto","fReportado"].forEach(id => { const el = document.getElementById(id); if(el) el.value=""; });
+    document.getElementById("filtroActivo").classList.remove("show");
+    aplicarFiltros();
+}
+
+/* ── ORDENAR ── */
+function _ordenarFiltrados() {
+    _filtrados.sort((a, b) => {
+        let va = a[_sortCol] ?? "", vb = b[_sortCol] ?? "";
+        if (_sortCol === "horas_reportadas") { va = parseFloat(va)||0; vb = parseFloat(vb)||0; }
+        const cmp = va < vb ? -1 : va > vb ? 1 : 0;
+        return _sortDir === "asc" ? cmp : -cmp;
+    });
+}
+
+function ordenar(th) {
+    const col = th.dataset.col;
+    if (_sortCol === col) _sortDir = _sortDir === "asc" ? "desc" : "asc";
+    else { _sortCol = col; _sortDir = "asc"; }
+    document.querySelectorAll(".ad-table th.sortable").forEach(t => { t.classList.remove("asc","desc"); });
+    th.classList.add(_sortDir);
+    _ordenarFiltrados();
+    render(_valFiltro("fNombre") || _valFiltro("fCedula"));
+}
+
+/* ── RENDER ── */
+function render(busq) {
+    busq = (busq || "").trim();
     document.getElementById("adTotal").textContent = _registros.length;
+
+    const total = _registros.length, mostrados = _filtrados.length;
+    const matchEl = document.getElementById("matchInfo");
+    matchEl.textContent = (mostrados < total) ? `Mostrando ${mostrados} de ${total} registros` : "";
+
     const body = document.getElementById("adBody");
-    if (!_registros.length) {
+    if (!_filtrados.length) {
+        const msg = _registros.length ? "Ningún registro coincide con los filtros aplicados." : "No tienes horas extras pendientes. ¡Todo al día!";
         body.innerHTML = `<tr><td colspan="14" class="ad-empty">
-            <div class="ad-empty-ico"><i class="bi bi-check-circle-fill" style="color:#a7f3d0;"></i></div>
-            <p>No tienes horas extras pendientes por aprobar. ¡Todo al día!</p>
+            <div class="ad-empty-ico"><i class="bi bi-${_registros.length ? "funnel" : "check-circle-fill"}" style="color:#a7f3d0;"></i></div>
+            <p>${msg}</p>
+            ${_registros.length ? `<small><a href="javascript:limpiarFiltros()" style="color:#0D3B3E;font-weight:600;">Limpiar filtros</a></small>` : ""}
         </td></tr>`;
     } else {
-        body.innerHTML = _registros.map(r => `
-            <tr>
-                <td><input type="checkbox" data-id="${r.id}" ${_sel.has(r.id) ? "checked" : ""} onchange="toggleSel(${r.id}, this.checked)"></td>
-                <td style="font-weight:600;white-space:nowrap;">${_esc(r.reportado_por)}</td>
-                <td style="white-space:nowrap;">${_fecha(r.fecha_labor)}</td>
-                <td style="font-family:monospace;">${_esc(r.cedula)}</td>
-                <td style="white-space:nowrap;">${_esc(r.nombre)}</td>
-                <td>${_esc(r.recurso)}</td>
-                <td style="font-size:.72rem;" title="${_esc(r.tipo_he)}">${_esc(r.id_concepto)} · ${_esc(r.tipo_he)}</td>
+        body.innerHTML = _filtrados.map(r => `
+            <tr class="${_sel.has(r.id) ? "ad-row-sel" : ""}">
+                <td style="padding:11px 10px 11px 14px;"><input type="checkbox" data-id="${r.id}" ${_sel.has(r.id) ? "checked" : ""} onchange="toggleSel(${r.id}, this.checked)"></td>
+                <td class="rep-name">${_hl(r.reportado_por, "")}</td>
+                <td style="white-space:nowrap;font-variant-numeric:tabular-nums;">${_fecha(r.fecha_labor)}</td>
+                <td class="ced-mono">${_hl(r.cedula, busq)}</td>
+                <td style="white-space:nowrap;">${_hl(r.nombre, busq)}</td>
+                <td style="font-size:.78rem;color:#374151;">${_esc(r.recurso)}</td>
+                <td style="font-size:.74rem;color:#374151;" title="${_esc(r.tipo_he)}">${_esc(r.id_concepto)} · ${_esc(r.tipo_he)}</td>
                 <td class="num"><span class="hrs-pill">${_fmtHrs(r.horas_reportadas)}</span></td>
-                <td class="num">${_fmtHrs(r.horas_compensadas) || "—"}</td>
-                <td style="white-space:nowrap;">${_esc(r.hora_inicio)}</td>
-                <td style="white-space:nowrap;">${_esc(r.hora_fin)}</td>
+                <td class="num" style="color:#6b7280;">${r.horas_compensadas > 0 ? _fmtHrs(r.horas_compensadas) : "—"}</td>
+                <td style="white-space:nowrap;font-size:.78rem;">${_esc(r.hora_inicio)}</td>
+                <td style="white-space:nowrap;font-size:.78rem;">${_esc(r.hora_fin)}</td>
                 <td class="txt">${_esc(r.justificacion)}</td>
                 <td class="txt">${_esc(r.observacion)}</td>
-                <td style="font-size:.72rem;color:#6b7280;white-space:nowrap;">${_esc(r.fecha_reporte)}</td>
+                <td style="font-size:.72rem;color:#9ca3af;white-space:nowrap;">${_esc(r.fecha_reporte)}</td>
             </tr>`).join("");
     }
     actualizarSel();
 }
 
-function toggleSel(id, on) { if (on) _sel.add(id); else _sel.delete(id); actualizarSel(); }
+/* ── selección ── */
+function toggleSel(id, on) { if (on) _sel.add(id); else _sel.delete(id); _actualizarFilas(); actualizarSel(); }
+
+function _actualizarFilas() {
+    document.querySelectorAll("#adBody tr").forEach(tr => {
+        const cb = tr.querySelector("input[type=checkbox]");
+        if (cb) tr.classList.toggle("ad-row-sel", _sel.has(parseInt(cb.dataset.id)));
+    });
+}
 
 function seleccionarTodo(forzar) {
-    const todos = _registros.length > 0 && _registros.every(r => _sel.has(r.id));
-    const marcar = typeof forzar === "boolean" ? forzar : !todos;
-    _sel.clear();
-    if (marcar) _registros.forEach(r => _sel.add(r.id));
-    render();
+    const todosSel = _filtrados.length > 0 && _filtrados.every(r => _sel.has(r.id));
+    const marcar   = typeof forzar === "boolean" ? forzar : !todosSel;
+    // solo actúa sobre los filtrados visibles
+    _filtrados.forEach(r => { if (marcar) _sel.add(r.id); else _sel.delete(r.id); });
+    render(_valFiltro("fNombre") || _valFiltro("fCedula"));
 }
 
 function actualizarSel() {
+    // calcula horas solo de los registros seleccionados (de _registros completo)
     const hrs = _registros.filter(r => _sel.has(r.id)).reduce((s, r) => s + (parseFloat(r.horas_reportadas) || 0), 0);
     document.getElementById("adSel").textContent    = _sel.size;
     document.getElementById("adSelHrs").textContent = _fmtHrs(hrs);
     document.getElementById("btnAprobar").disabled  = _sel.size === 0;
     document.getElementById("btnRechazar").disabled = _sel.size === 0;
-    const todos = _registros.length > 0 && _registros.every(r => _sel.has(r.id));
-    document.getElementById("chkTodos").checked = todos;
-    document.getElementById("lblSelTodo").textContent = todos ? "Deseleccionar todo" : "Seleccionar todo";
+    const todosSel = _filtrados.length > 0 && _filtrados.every(r => _sel.has(r.id));
+    document.getElementById("chkTodos").checked = todosSel;
+    document.getElementById("lblSelTodo").textContent = todosSel ? "Deseleccionar todo" : "Seleccionar todo";
 }
 
+/* ── enviar aprobación / rechazo ── */
 async function enviar(accion, motivo) {
     const r = await fetch("/api/he/aprobacion-director", {
         method: "POST", headers: {"Content-Type": "application/json"},
@@ -468,7 +690,7 @@ async function rechazar() {
     if (await enviar("rechazar", motivo)) cerrarRechazo();
 }
 
-/* ── HISTORIAL ── */
+/* ── historial ── */
 async function abrirHistorial(filtro) {
     _histFiltro = filtro || "";
     document.getElementById("modalHistorial").classList.add("open");
@@ -484,6 +706,7 @@ function cerrarHistorial() { document.getElementById("modalHistorial").classList
 async function filtrarHistorial(filtro) {
     _histFiltro = filtro;
     actualizarTabsHist();
+    document.getElementById("histBody").innerHTML = `<tr><td colspan="10" class="ad-empty"><p>Cargando…</p></td></tr>`;
     const r  = await fetch(`/api/he/aprobacion-director/historial?estado=${filtro}`);
     const d  = await r.json();
     _histData = d.ok ? d.registros : [];
@@ -504,18 +727,26 @@ function renderHistorial() {
         return;
     }
     body.innerHTML = _histData.map(r => `<tr>
-        <td style="font-weight:600;white-space:nowrap;">${_esc(r.reportado_por)}</td>
+        <td class="rep-name">${_esc(r.reportado_por)}</td>
         <td style="white-space:nowrap;">${_fecha(r.fecha_labor)}</td>
-        <td style="font-family:monospace;">${_esc(r.cedula)}</td>
+        <td class="ced-mono">${_esc(r.cedula)}</td>
         <td style="white-space:nowrap;">${_esc(r.nombre)}</td>
-        <td>${_esc(r.recurso)}</td>
-        <td style="font-size:.72rem;">${_esc(r.id_concepto)} · ${_esc(r.tipo_he)}</td>
+        <td style="font-size:.78rem;">${_esc(r.recurso)}</td>
+        <td style="font-size:.74rem;">${_esc(r.id_concepto)} · ${_esc(r.tipo_he)}</td>
         <td class="num"><span class="hrs-pill">${_fmtHrs(r.horas_reportadas)}</span></td>
         <td>${_badge(r.estado)}</td>
-        <td style="white-space:nowrap;font-size:.72rem;color:#6b7280;">${_fechaHora(r.fecha_aprob_director || "")}</td>
-        <td style="font-size:.75rem;color:#374151;max-width:200px;">${_esc(r.obs_director || "—")}</td>
+        <td style="white-space:nowrap;font-size:.74rem;color:#6b7280;">${_fechaHora(r.fecha_aprob_director || "")}</td>
+        <td style="font-size:.76rem;color:#374151;max-width:200px;">${_esc(r.obs_director || "—")}</td>
     </tr>`).join("");
 }
+
+/* ── cerrar modales con Escape ── */
+document.addEventListener("keydown", e => {
+    if (e.key === "Escape") {
+        cerrarRechazo();
+        cerrarHistorial();
+    }
+});
 
 cargar();
 </script>
