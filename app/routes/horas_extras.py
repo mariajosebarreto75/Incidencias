@@ -559,6 +559,9 @@ def api_he_guardar():
             "reportado_por_id":  uid,
             "fecha_reporte":     ahora,
             "corte_id":          _corte(cid, fl),
+            # Si llega ya validado (CONFORME/NO CONFORME/DESCONTADA), registrar quién lo hizo
+            "validado_por_id":   uid if estado in ("CONFORME", "NO CONFORME", "DESCONTADA") else None,
+            "fecha_validacion":  ahora if estado in ("CONFORME", "NO CONFORME", "DESCONTADA") else None,
         })
 
     if contratos_no_encontrados:

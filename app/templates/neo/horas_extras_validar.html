@@ -1956,13 +1956,12 @@ async function _guardarFila(id, payload, row) {
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify(payload),
         });
-        const d = await r.json();
+        let d;
+        try { d = await r.json(); } catch(_) { d = {}; }
         if (d.ok) {
             _dirtyRows.delete(id);
             _lsPendingClear(id); // confirmado: borrar respaldo local
             if (hot && row != null) {
-                // Confirmar el valor de horas_autorizadas con source "confirmed"
-                // para que la celda refleje lo que confirmó el servidor, sin re-disparar autoGuardar
                 const hrsGuardadas = d.horas_autorizadas ?? payload.horas_autorizadas ?? "";
                 hot.setDataAtCell(row, C_HAUTH,    hrsGuardadas,              "confirmed");
                 hot.setDataAtCell(row, C_VALBY,    d.validado_por    || "",   "confirmed");
@@ -1975,10 +1974,35 @@ async function _guardarFila(id, payload, row) {
                 }
             }
             cargarKpis();
+        } else {
+            // Revertir la celda al valor anterior y avisar al usuario
+            if (hot && row != null) {
+                const estadoAnterior = _fullData[_fullIds.indexOf(id)]?.[C_ESTADO] ?? "";
+                hot.setDataAtCell(row, C_ESTADO, estadoAnterior, "revert");
+            }
+            const msg = d.msg || d.error || `Error HTTP ${r.status}`;
+            console.error(`Error al validar HE ${id}:`, msg);
+            _mostrarToastError(`No se pudo guardar: ${msg}`);
         }
     } catch(e) {
         // Red caída: queda en _dirtyRows y en localStorage para reintento
+        console.error("Error de red al validar:", e);
+        _mostrarToastError("Error de red al guardar. Se reintentará en 30s.");
     }
+}
+
+function _mostrarToastError(msg) {
+    let t = document.getElementById("_heToastErr");
+    if (!t) {
+        t = document.createElement("div");
+        t.id = "_heToastErr";
+        t.style.cssText = "position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#dc2626;color:#fff;padding:10px 20px;border-radius:8px;font-size:.82rem;font-weight:600;z-index:9999;box-shadow:0 4px 12px rgba(0,0,0,.3);";
+        document.body.appendChild(t);
+    }
+    t.textContent = msg;
+    t.style.display = "block";
+    clearTimeout(t._timer);
+    t._timer = setTimeout(() => { t.style.display = "none"; }, 5000);
 }
 
 
