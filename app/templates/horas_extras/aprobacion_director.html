@@ -231,6 +231,42 @@ mark { background: #fef08a; color: #713f12; border-radius: 3px; padding: 0 2px; 
 .ad-table-wrap::-webkit-scrollbar-track, .ad-hist-scroll::-webkit-scrollbar-track { background: #f1f5f9; }
 .ad-table-wrap::-webkit-scrollbar-thumb, .ad-hist-scroll::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 3px; }
 
+/* ── selector de corte ── */
+.corte-bar {
+    background: #fff; border: 1px solid #e5e7eb; border-radius: 14px;
+    padding: 14px 20px; margin-bottom: 14px;
+    display: flex; align-items: center; gap: 14px; flex-wrap: wrap;
+    box-shadow: 0 1px 4px rgba(0,0,0,.04);
+}
+.corte-bar-label { font-size: .72rem; font-weight: 700; text-transform: uppercase; letter-spacing: .4px; color: #6b7280; white-space: nowrap; display: flex; align-items: center; gap: 6px; }
+.corte-select {
+    border: 1.5px solid #d1d5db; border-radius: 10px; padding: 8px 14px;
+    font-size: .84rem; font-weight: 600; color: #111827; background: #f9fafb;
+    cursor: pointer; transition: border-color .15s, box-shadow .15s; outline: none;
+    min-width: 240px; flex: 1; max-width: 420px;
+}
+.corte-select:focus { border-color: #0D3B3E; box-shadow: 0 0 0 3px rgba(13,59,62,.12); background: #fff; }
+.corte-modo-badge {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 5px 14px; border-radius: 20px; font-size: .75rem; font-weight: 700;
+    white-space: nowrap;
+}
+.corte-modo-pend { background: #fef3c7; color: #92400e; border: 1px solid #fde68a; }
+.corte-modo-corte { background: #e0e7ff; color: #3730a3; border: 1px solid #c7d2fe; }
+.corte-resumen { display: flex; gap: 16px; flex-wrap: wrap; align-items: center; }
+.corte-kpi { text-align: center; }
+.corte-kpi-val { font-size: 1.1rem; font-weight: 800; font-variant-numeric: tabular-nums; color: #0D3B3E; }
+.corte-kpi-lbl { font-size: .62rem; font-weight: 600; text-transform: uppercase; letter-spacing: .4px; color: #9ca3af; }
+.corte-kpi-sep { width: 1px; height: 28px; background: #e5e7eb; }
+
+/* colores estado en tabla corte */
+.est-pend     { color: #d97706; font-weight: 700; }
+.est-conf     { color: #15803d; font-weight: 700; }
+.est-noconf   { color: #dc2626; font-weight: 700; }
+.est-desc     { color: #7c3aed; font-weight: 700; }
+.est-pend-dir { color: #3730a3; font-weight: 700; }
+.est-rech-dir { color: #9f1239; font-weight: 700; }
+
 /* ── barra de navegación HE ── */
 .he-nav {
     background: #fff; border-bottom: 1px solid #e5e7eb;
@@ -341,6 +377,29 @@ mark { background: #fef08a; color: #713f12; border-radius: 3px; padding: 0 2px; 
 
     </div>
 
+    <!-- ── selector de corte ── -->
+    <div class="corte-bar">
+        <div class="corte-bar-label"><i class="bi bi-calendar-range"></i> Ver corte</div>
+        <select class="corte-select" id="corteSelect" onchange="onCorteChange()">
+            <option value="">— Pendientes actuales —</option>
+        </select>
+        <span class="corte-modo-badge" id="corteModo" style="display:none;"></span>
+        <div class="corte-resumen" id="corteResumen" style="display:none;">
+            <div class="corte-kpi"><div class="corte-kpi-val" id="krTotal">—</div><div class="corte-kpi-lbl">Registros</div></div>
+            <div class="corte-kpi-sep"></div>
+            <div class="corte-kpi"><div class="corte-kpi-val" id="krHrs">—</div><div class="corte-kpi-lbl">Hrs reportadas</div></div>
+            <div class="corte-kpi-sep"></div>
+            <div class="corte-kpi"><div class="corte-kpi-val" id="krPend">—</div><div class="corte-kpi-lbl">Pendientes</div></div>
+            <div class="corte-kpi-sep"></div>
+            <div class="corte-kpi"><div class="corte-kpi-val" id="krAprob">—</div><div class="corte-kpi-lbl">Aprobadas</div></div>
+            <div class="corte-kpi-sep"></div>
+            <div class="corte-kpi"><div class="corte-kpi-val" id="krConf">—</div><div class="corte-kpi-lbl">Conformes</div></div>
+        </div>
+        <button id="btnVolver" class="btn btn-sm btn-outline-secondary ms-auto" onclick="volverAPendientes()" style="display:none;border-radius:9px;font-size:.78rem;">
+            <i class="bi bi-arrow-left me-1"></i> Ver pendientes
+        </button>
+    </div>
+
     <!-- ── filtros ── -->
     <div class="ad-filters">
         <div class="ad-filters-title">
@@ -425,6 +484,8 @@ mark { background: #fef08a; color: #713f12; border-radius: 3px; padding: 0 2px; 
                         <th>Fin</th>
                         <th>Justificación</th>
                         <th>Observación</th>
+                        <th id="thEstado" style="display:none;">Estado</th>
+                        <th id="thAprobDir" style="display:none;">Aprobado por Dir.</th>
                         <th class="sortable" data-col="fecha_reporte" onclick="ordenar(this)">Reportado el <span class="sort-ico"></span></th>
                     </tr>
                 </thead>
@@ -504,6 +565,8 @@ let _histData   = [];
 let _histFiltro = "aprobadas";
 let _sortCol    = "fecha_labor";
 let _sortDir    = "desc";
+let _modoCorte  = false;   // true cuando se ve un corte, no pendientes
+let _corteActual = null;
 const _sel = new Set();
 
 /* ── utilidades ── */
@@ -641,45 +704,6 @@ function ordenar(th) {
     render(_valFiltro("fNombre") || _valFiltro("fCedula"));
 }
 
-/* ── RENDER ── */
-function render(busq) {
-    busq = (busq || "").trim();
-    document.getElementById("adTotal").textContent = _registros.length;
-
-    const total = _registros.length, mostrados = _filtrados.length;
-    const matchEl = document.getElementById("matchInfo");
-    matchEl.textContent = (mostrados < total) ? `Mostrando ${mostrados} de ${total} registros` : "";
-
-    const body = document.getElementById("adBody");
-    if (!_filtrados.length) {
-        const msg = _registros.length ? "Ningún registro coincide con los filtros aplicados." : "No tienes horas extras pendientes. ¡Todo al día!";
-        body.innerHTML = `<tr><td colspan="14" class="ad-empty">
-            <div class="ad-empty-ico"><i class="bi bi-${_registros.length ? "funnel" : "check-circle-fill"}" style="color:#a7f3d0;"></i></div>
-            <p>${msg}</p>
-            ${_registros.length ? `<small><a href="javascript:limpiarFiltros()" style="color:#0D3B3E;font-weight:600;">Limpiar filtros</a></small>` : ""}
-        </td></tr>`;
-    } else {
-        body.innerHTML = _filtrados.map(r => `
-            <tr class="${_sel.has(r.id) ? "ad-row-sel" : ""}">
-                <td style="padding:11px 10px 11px 14px;"><input type="checkbox" data-id="${r.id}" ${_sel.has(r.id) ? "checked" : ""} onchange="toggleSel(${r.id}, this.checked)"></td>
-                <td class="rep-name">${_hl(r.reportado_por, "")}</td>
-                <td style="white-space:nowrap;font-variant-numeric:tabular-nums;">${_fecha(r.fecha_labor)}</td>
-                <td class="ced-mono">${_hl(r.cedula, busq)}</td>
-                <td style="white-space:nowrap;">${_hl(r.nombre, busq)}</td>
-                <td style="font-size:.78rem;color:#374151;">${_esc(r.recurso)}</td>
-                <td style="font-size:.74rem;color:#374151;" title="${_esc(r.tipo_he)}">${_esc(r.id_concepto)} · ${_esc(r.tipo_he)}</td>
-                <td class="num"><span class="hrs-pill">${_fmtHrs(r.horas_reportadas)}</span></td>
-                <td class="num" style="color:#6b7280;">${r.horas_compensadas > 0 ? _fmtHrs(r.horas_compensadas) : "—"}</td>
-                <td style="white-space:nowrap;font-size:.78rem;">${_esc(r.hora_inicio)}</td>
-                <td style="white-space:nowrap;font-size:.78rem;">${_esc(r.hora_fin)}</td>
-                <td class="txt">${_esc(r.justificacion)}</td>
-                <td class="txt">${_esc(r.observacion)}</td>
-                <td style="font-size:.72rem;color:#9ca3af;white-space:nowrap;">${_esc(r.fecha_reporte)}</td>
-            </tr>`).join("");
-    }
-    actualizarSel();
-}
-
 /* ── selección ── */
 function toggleSel(id, on) { if (on) _sel.add(id); else _sel.delete(id); _actualizarFilas(); actualizarSel(); }
 
@@ -795,12 +819,155 @@ function renderHistorial() {
 
 /* ── cerrar modales con Escape ── */
 document.addEventListener("keydown", e => {
-    if (e.key === "Escape") {
-        cerrarRechazo();
-        cerrarHistorial();
-    }
+    if (e.key === "Escape") { cerrarRechazo(); cerrarHistorial(); }
 });
 
+/* ── CORTES ── */
+async function cargarCortes() {
+    try {
+        const r = await fetch("/api/he/aprobacion-director/cortes");
+        const d = await r.json();
+        if (!d.ok || !d.cortes.length) return;
+        const sel = document.getElementById("corteSelect");
+        d.cortes.forEach(c => {
+            const opt = document.createElement("option");
+            opt.value = c.id;
+            opt.textContent = `${c.nombre} · ${c.estado === "ABIERTO" ? "Abierto" : "Cerrado"}`;
+            sel.appendChild(opt);
+        });
+    } catch(e) {}
+}
+
+async function onCorteChange() {
+    const corteId = document.getElementById("corteSelect").value;
+    if (!corteId) { volverAPendientes(); return; }
+    _modoCorte   = true;
+    _corteActual = corteId;
+    _sel.clear();
+    _mostrarModoCorte(true);
+
+    const r = await fetch(`/api/he/aprobacion-director/por-corte/${corteId}`);
+    const d = await r.json();
+    _registros = d.ok ? d.registros : [];
+    _poblarSelectores();
+    aplicarFiltros();
+
+    // KPIs del corte
+    const total  = _registros.length;
+    const hrs    = _registros.reduce((s, r) => s + (parseFloat(r.horas_reportadas)||0), 0);
+    const pend   = _registros.filter(r => r.estado === "PENDIENTE" || r.estado === "PENDIENTE DIRECTOR").length;
+    const aprob  = _registros.filter(r => r.aprobado_director).length;
+    const conf   = _registros.filter(r => r.estado === "CONFORME").length;
+    document.getElementById("krTotal").textContent = total;
+    document.getElementById("krHrs").textContent   = _fmtHrs(hrs);
+    document.getElementById("krPend").textContent  = pend;
+    document.getElementById("krAprob").textContent = aprob;
+    document.getElementById("krConf").textContent  = conf;
+    document.getElementById("corteResumen").style.display = "flex";
+}
+
+function volverAPendientes() {
+    _modoCorte   = false;
+    _corteActual = null;
+    document.getElementById("corteSelect").value = "";
+    document.getElementById("corteResumen").style.display = "none";
+    _mostrarModoCorte(false);
+    _sel.clear();
+    cargar();
+}
+
+function _mostrarModoCorte(on) {
+    const badge = document.getElementById("corteModo");
+    const btnV  = document.getElementById("btnVolver");
+    const toolbar = document.querySelector(".ad-toolbar");
+    // columnas extra solo en modo corte
+    document.getElementById("thEstado").style.display   = on ? "" : "none";
+    document.getElementById("thAprobDir").style.display = on ? "" : "none";
+    // badge de modo
+    if (on) {
+        badge.className = "corte-modo-badge corte-modo-corte";
+        badge.innerHTML = `<i class="bi bi-calendar2-week me-1"></i> Viendo corte`;
+        badge.style.display = "";
+    } else {
+        badge.style.display = "none";
+    }
+    btnV.style.display = on ? "" : "none";
+    // ocultar/mostrar botones de acción en modo corte (solo lectura)
+    document.getElementById("btnAprobar").style.display  = on ? "none" : "";
+    document.getElementById("btnRechazar").style.display = on ? "none" : "";
+    document.getElementById("chkTodos").style.visibility = on ? "hidden" : "";
+}
+
+const _EST_CSS = {
+    "PENDIENTE":          "est-pend",
+    "CONFORME":           "est-conf",
+    "NO CONFORME":        "est-noconf",
+    "DESCONTADA":         "est-desc",
+    "PENDIENTE DIRECTOR": "est-pend-dir",
+    "RECHAZADO DIRECTOR": "est-rech-dir",
+};
+const _EST_LBL = {
+    "PENDIENTE":          "Pendiente NEO",
+    "CONFORME":           "Conforme",
+    "NO CONFORME":        "No conforme",
+    "DESCONTADA":         "Descontada",
+    "PENDIENTE DIRECTOR": "Pend. director",
+    "RECHAZADO DIRECTOR": "Rechazado Dir.",
+};
+
+/* ── override render para columnas extra en modo corte ── */
+const _renderOriginal = render;
+function render(busq) {
+    busq = (busq || "").trim();
+    document.getElementById("adTotal").textContent = _modoCorte
+        ? `${_registros.length} en corte`
+        : _registros.length;
+
+    const total = _registros.length, mostrados = _filtrados.length;
+    const matchEl = document.getElementById("matchInfo");
+    matchEl.textContent = (mostrados < total) ? `Mostrando ${mostrados} de ${total} registros` : "";
+
+    const body = document.getElementById("adBody");
+    if (!_filtrados.length) {
+        const msg = _registros.length ? "Ningún registro coincide con los filtros." : (_modoCorte ? "Sin registros en este corte." : "No tienes horas extras pendientes. ¡Todo al día!");
+        body.innerHTML = `<tr><td colspan="16" class="ad-empty">
+            <div class="ad-empty-ico"><i class="bi bi-${_registros.length ? "funnel" : "check-circle-fill"}" style="color:#a7f3d0;"></i></div>
+            <p>${msg}</p>
+            ${_registros.length ? `<small><a href="javascript:limpiarFiltros()" style="color:#0D3B3E;font-weight:600;">Limpiar filtros</a></small>` : ""}
+        </td></tr>`;
+    } else {
+        const estadoCols = _modoCorte ? (r => `
+            <td style="display:table-cell;">
+                <span class="${_EST_CSS[r.estado] || ''}">${_EST_LBL[r.estado] || r.estado || '—'}</span>
+            </td>
+            <td style="font-size:.76rem;display:table-cell;">${_esc(r.aprobado_director || '—')}</td>
+        `) : () => "";
+
+        body.innerHTML = _filtrados.map(r => `
+            <tr class="${_sel.has(r.id) ? "ad-row-sel" : ""}">
+                <td style="padding:11px 10px 11px 14px;">
+                    ${_modoCorte ? "" : `<input type="checkbox" data-id="${r.id}" ${_sel.has(r.id) ? "checked" : ""} onchange="toggleSel(${r.id}, this.checked)">`}
+                </td>
+                <td class="rep-name">${_hl(r.reportado_por, "")}</td>
+                <td style="white-space:nowrap;font-variant-numeric:tabular-nums;">${_fecha(r.fecha_labor)}</td>
+                <td class="ced-mono">${_hl(r.cedula, busq)}</td>
+                <td style="white-space:nowrap;">${_hl(r.nombre, busq)}</td>
+                <td style="font-size:.78rem;color:#374151;">${_esc(r.recurso)}</td>
+                <td style="font-size:.74rem;color:#374151;" title="${_esc(r.tipo_he)}">${_esc(r.id_concepto)} · ${_esc(r.tipo_he)}</td>
+                <td class="num"><span class="hrs-pill">${_fmtHrs(r.horas_reportadas)}</span></td>
+                <td class="num" style="color:#6b7280;">${r.horas_compensadas > 0 ? _fmtHrs(r.horas_compensadas) : "—"}</td>
+                <td style="white-space:nowrap;font-size:.78rem;">${_esc(r.hora_inicio)}</td>
+                <td style="white-space:nowrap;font-size:.78rem;">${_esc(r.hora_fin)}</td>
+                <td class="txt">${_esc(r.justificacion)}</td>
+                <td class="txt">${_esc(r.observacion)}</td>
+                ${estadoCols(r)}
+                <td style="font-size:.72rem;color:#9ca3af;white-space:nowrap;">${_esc(r.fecha_reporte)}</td>
+            </tr>`).join("");
+    }
+    actualizarSel();
+}
+
 cargar();
+cargarCortes();
 </script>
 {% endblock %}

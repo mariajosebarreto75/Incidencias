@@ -1195,6 +1195,47 @@ def api_he_aprobacion_director_historial():
     ]})
 
 
+@he_bp.route("/api/he/aprobacion-director/cortes")
+@login_required
+def api_he_aprobacion_director_cortes():
+    """Lista de cortes que tienen registros de los coordinadores del director."""
+    if not _puede_aprobar_director():
+        return jsonify({"ok": False, "msg": "No autorizado"}), 403
+    es_admin  = current_user.rol.lower() == "admin"
+    coord_ids = [] if es_admin else [j.coordinador_id for j in HeJerarquia.query.filter_by(director_id=current_user.id).all()]
+
+    q = db.session.query(HeCorte).join(HoraExtra, HoraExtra.corte_id == HeCorte.id)
+    if not es_admin:
+        q = q.filter(HoraExtra.reportado_por_id.in_(coord_ids or [-1]))
+    cortes = q.distinct().order_by(HeCorte.fecha_inicio.desc()).all()
+    return jsonify({"ok": True, "cortes": [
+        {"id": c.id, "nombre": c.nombre, "fecha_inicio": str(c.fecha_inicio),
+         "fecha_fin": str(c.fecha_fin), "estado": c.estado}
+        for c in cortes
+    ]})
+
+
+@he_bp.route("/api/he/aprobacion-director/por-corte/<int:corte_id>")
+@login_required
+def api_he_aprobacion_director_por_corte(corte_id):
+    """Todos los registros del director para un corte específico."""
+    if not _puede_aprobar_director():
+        return jsonify({"ok": False, "msg": "No autorizado"}), 403
+    es_admin  = current_user.rol.lower() == "admin"
+    coord_ids = [] if es_admin else [j.coordinador_id for j in HeJerarquia.query.filter_by(director_id=current_user.id).all()]
+
+    q = HoraExtra.query.filter(HoraExtra.corte_id == corte_id)
+    if not es_admin:
+        q = q.filter(HoraExtra.reportado_por_id.in_(coord_ids or [-1]))
+    registros = q.order_by(HoraExtra.fecha_labor.desc(), HoraExtra.id.desc()).all()
+    return jsonify({"ok": True, "registros": [
+        {**r.to_dict(),
+         "reportado_por": r.reportado_por.nombre_completo if r.reportado_por else "",
+         "aprobado_director_nom": r.aprobado_director.nombre_completo if r.aprobado_director else ""}
+        for r in registros
+    ]})
+
+
 @he_bp.route("/api/he/aprobacion-director")
 @login_required
 def api_he_aprobacion_director_list():
