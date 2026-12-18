@@ -5,14 +5,32 @@
 {% block head %}
 <style>
 .ad-wrap { max-width: 1400px; margin: 0 auto; padding: 24px 20px 60px; }
+
+/* ── cabecera ── */
 .ad-head { background:#0D3B3E; color:#fff; border-radius:12px; padding:18px 22px; margin-bottom:16px;
     display:flex; align-items:center; gap:14px; flex-wrap:wrap; }
 .ad-head h4 { margin:0; font-weight:800; font-size:1.15rem; }
 .ad-head p  { margin:2px 0 0; font-size:.8rem; opacity:.75; }
-.ad-count { margin-left:auto; background:rgba(255,255,255,.15); border-radius:20px; padding:6px 14px; font-weight:700; font-size:.85rem; }
+.ad-count { margin-left:auto; background:rgba(255,255,255,.15); border-radius:20px; padding:6px 14px; font-weight:700; font-size:.85rem; white-space:nowrap; }
+
+/* ── tarjetas resumen ── */
+.ad-stats { display:grid; grid-template-columns:repeat(auto-fit,minmax(190px,1fr)); gap:12px; margin-bottom:16px; }
+.ad-stat { background:#fff; border:1px solid #e3e8ef; border-radius:12px; padding:16px 18px; display:flex; flex-direction:column; gap:4px; }
+.ad-stat-label { font-size:.7rem; font-weight:700; text-transform:uppercase; letter-spacing:.4px; color:#6b7280; }
+.ad-stat-val   { font-size:1.6rem; font-weight:800; line-height:1.1; font-variant-numeric:tabular-nums; }
+.ad-stat-sub   { font-size:.72rem; color:#6b7280; }
+.ad-stat.pend  { border-top:3px solid #f59e0b; }
+.ad-stat.apro  { border-top:3px solid #16a34a; }
+.ad-stat.rech  { border-top:3px solid #dc2626; }
+.ad-stat-pend  { color:#d97706; }
+.ad-stat-apro  { color:#15803d; }
+.ad-stat-rech  { color:#dc2626; }
+.ad-hist-btn { margin-top:8px; align-self:flex-start; font-size:.7rem; padding:3px 10px; border-radius:20px; }
+
+/* ── toolbar + tabla ── */
 .ad-toolbar { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-bottom:10px; }
 .ad-card { background:#fff; border:1px solid #e3e8ef; border-radius:12px; overflow:hidden; }
-.ad-table-wrap { overflow:auto; max-height:65vh; }
+.ad-table-wrap { overflow:auto; max-height:60vh; }
 .ad-table { width:100%; border-collapse:collapse; font-size:.78rem; }
 .ad-table th { position:sticky; top:0; background:#4b5563; color:#fff; font-weight:700; font-size:.68rem;
     text-transform:uppercase; letter-spacing:.3px; padding:8px 10px; white-space:nowrap; z-index:1; }
@@ -22,14 +40,33 @@
 .ad-table td.txt { min-width:160px; max-width:260px; white-space:normal; }
 .ad-empty { padding:48px 20px; text-align:center; color:#6c757d; }
 .ad-empty i { font-size:2rem; color:#16A34A; display:block; margin-bottom:8px; }
+
+/* ── modales ── */
 .ad-modal { position:fixed; inset:0; background:rgba(0,0,0,.45); display:none; align-items:center; justify-content:center; z-index:1050; }
 .ad-modal.open { display:flex; }
 .ad-modal-box { background:#fff; border-radius:12px; padding:20px; width:min(460px, calc(100vw - 32px)); }
+
+/* modal historial más ancho */
+.ad-modal-hist { background:#fff; border-radius:12px; padding:24px; width:min(1100px, calc(100vw - 32px)); max-height:90vh; display:flex; flex-direction:column; }
+.ad-hist-tabs { display:flex; gap:6px; margin-bottom:14px; }
+.ad-hist-tab  { padding:5px 16px; border-radius:20px; border:1px solid #d1d5db; background:#f9fafb; font-size:.78rem; font-weight:600; cursor:pointer; }
+.ad-hist-tab.active { background:#0D3B3E; color:#fff; border-color:#0D3B3E; }
+.ad-hist-scroll { overflow:auto; flex:1; }
+
+/* badge estado */
+.badge-estado { display:inline-block; padding:2px 8px; border-radius:20px; font-size:.65rem; font-weight:700; white-space:nowrap; }
+.badge-PENDIENTE          { background:#fff3cd; color:#856404; }
+.badge-CONFORME           { background:#d1e7dd; color:#0a3622; }
+.badge-NO\ CONFORME       { background:#f8d7da; color:#842029; }
+.badge-DESCONTADA         { background:#ede9fe; color:#5b21b6; }
+.badge-RECHAZADO\ DIRECTOR{ background:#fee2e2; color:#991b1b; }
 </style>
 {% endblock %}
 
 {% block content %}
 <div class="ad-wrap">
+
+    <!-- cabecera -->
     <div class="ad-head">
         <i class="bi bi-person-check-fill" style="font-size:1.6rem;opacity:.85"></i>
         <div>
@@ -39,6 +76,32 @@
         <div class="ad-count"><span id="adTotal">—</span> pendiente(s)</div>
     </div>
 
+    <!-- tarjetas resumen -->
+    <div class="ad-stats">
+        <div class="ad-stat pend">
+            <span class="ad-stat-label">Pendientes por aprobar</span>
+            <span class="ad-stat-val ad-stat-pend" id="statPendCnt">—</span>
+            <span class="ad-stat-sub"><span id="statPendHrs">—</span> horas reportadas</span>
+        </div>
+        <div class="ad-stat apro">
+            <span class="ad-stat-label">Aprobadas (enviadas a NEO)</span>
+            <span class="ad-stat-val ad-stat-apro" id="statAproCnt">—</span>
+            <span class="ad-stat-sub"><span id="statAproHrs">—</span> horas reportadas</span>
+            <button class="btn btn-outline-success ad-hist-btn" onclick="abrirHistorial('aprobadas')">
+                <i class="bi bi-clock-history me-1"></i>Ver historial
+            </button>
+        </div>
+        <div class="ad-stat rech">
+            <span class="ad-stat-label">Rechazadas</span>
+            <span class="ad-stat-val ad-stat-rech" id="statRechCnt">—</span>
+            <span class="ad-stat-sub">registros devueltos al coordinador</span>
+            <button class="btn btn-outline-danger ad-hist-btn" onclick="abrirHistorial('rechazadas')">
+                <i class="bi bi-clock-history me-1"></i>Ver historial
+            </button>
+        </div>
+    </div>
+
+    <!-- toolbar -->
     <div class="ad-toolbar">
         <button class="btn btn-sm btn-outline-secondary" onclick="seleccionarTodo()" style="border-radius:7px;font-size:.78rem;">
             <i class="bi bi-check2-all me-1"></i><span id="lblSelTodo">Seleccionar todo</span>
@@ -54,6 +117,7 @@
         </div>
     </div>
 
+    <!-- tabla pendientes -->
     <div class="ad-card">
         <div class="ad-table-wrap">
             <table class="ad-table">
@@ -71,6 +135,7 @@
     </div>
 </div>
 
+<!-- modal rechazo -->
 <div class="ad-modal" id="modalRechazo">
     <div class="ad-modal-box">
         <h6 style="font-weight:800;margin-bottom:4px;">Rechazar <span id="rchCnt">0</span> registro(s)</h6>
@@ -82,11 +147,49 @@
         </div>
     </div>
 </div>
+
+<!-- modal historial -->
+<div class="ad-modal" id="modalHistorial">
+    <div class="ad-modal-hist">
+        <div style="display:flex;align-items:center;gap:10px;margin-bottom:14px;">
+            <i class="bi bi-clock-history" style="font-size:1.3rem;color:#0D3B3E;"></i>
+            <h5 style="margin:0;font-weight:800;">Historial de aprobación</h5>
+            <button class="btn-close ms-auto" onclick="cerrarHistorial()"></button>
+        </div>
+        <div class="ad-hist-tabs">
+            <button class="ad-hist-tab" id="tabApro" onclick="filtrarHistorial('aprobadas')">
+                <i class="bi bi-check-circle me-1"></i>Aprobadas
+            </button>
+            <button class="ad-hist-tab" id="tabRech" onclick="filtrarHistorial('rechazadas')">
+                <i class="bi bi-x-circle me-1"></i>Rechazadas
+            </button>
+            <button class="ad-hist-tab" id="tabTodo" onclick="filtrarHistorial('')">Todas</button>
+        </div>
+        <div class="ad-hist-scroll">
+            <table class="ad-table">
+                <thead>
+                    <tr>
+                        <th>Reportado por</th><th>Fecha labor</th><th>Cédula</th><th>Nombre</th><th>Recurso</th>
+                        <th>Concepto</th><th>Hrs rep.</th><th>Estado</th>
+                        <th>Aprobado/Rechazado el</th><th>Obs. Director</th>
+                    </tr>
+                </thead>
+                <tbody id="histBody"><tr><td colspan="10" class="ad-empty">Cargando…</td></tr></tbody>
+            </table>
+        </div>
+        <div style="margin-top:10px;display:flex;justify-content:space-between;align-items:center;">
+            <span id="histConteo" style="font-size:.78rem;color:#6c757d;"></span>
+            <button class="btn btn-sm btn-outline-secondary" onclick="cerrarHistorial()">Cerrar</button>
+        </div>
+    </div>
+</div>
 {% endblock %}
 
 {% block scripts %}
 <script>
 let _registros = [];
+let _histData  = [];
+let _histFiltro = "aprobadas";
 const _sel = new Set();
 
 function _esc(v) {
@@ -94,20 +197,45 @@ function _esc(v) {
 }
 function _fecha(iso) {
     if (!iso) return "";
-    const [y, m, d] = iso.split("-");
-    return `${d}/${m}/${y}`;
+    const p = iso.split("T")[0].split("-");
+    return `${p[2]}/${p[1]}/${p[0]}`;
+}
+function _fechaHora(str) {
+    if (!str) return "";
+    const [d, t] = str.split(" ");
+    const p = d.split("-");
+    return `${p[2]}/${p[1]}/${p[0]} ${(t||"").substring(0,5)}`;
 }
 function _toast(msg, tipo) {
     if (typeof mostrarToast === "function") return mostrarToast(msg, tipo);
     alert(msg);
 }
+function _fmtHrs(n) {
+    return parseFloat(n || 0).toLocaleString("es-CO", {minimumFractionDigits:0, maximumFractionDigits:2});
+}
 
+/* ── stats ── */
+async function cargarStats() {
+    try {
+        const r = await fetch("/api/he/aprobacion-director/stats");
+        const d = await r.json();
+        if (!d.ok) return;
+        document.getElementById("statPendCnt").textContent  = d.pendientes;
+        document.getElementById("statPendHrs").textContent  = _fmtHrs(d.pendientes_hrs);
+        document.getElementById("statAproCnt").textContent  = d.aprobadas;
+        document.getElementById("statAproHrs").textContent  = _fmtHrs(d.aprobadas_hrs);
+        document.getElementById("statRechCnt").textContent  = d.rechazadas;
+    } catch(e) {}
+}
+
+/* ── pendientes ── */
 async function cargar() {
     const r = await fetch("/api/he/aprobacion-director");
     const d = await r.json();
     _registros = d.ok ? d.registros : [];
     _sel.clear();
     render();
+    cargarStats();
 }
 
 function render() {
@@ -125,8 +253,8 @@ function render() {
                 <td>${_esc(r.nombre)}</td>
                 <td>${_esc(r.recurso)}</td>
                 <td title="${_esc(r.tipo_he)}">${_esc(r.id_concepto)} · ${_esc(r.tipo_he)}</td>
-                <td class="num">${r.horas_reportadas}</td>
-                <td class="num">${r.horas_compensadas}</td>
+                <td class="num">${_fmtHrs(r.horas_reportadas)}</td>
+                <td class="num">${_fmtHrs(r.horas_compensadas)}</td>
                 <td>${_esc(r.hora_inicio)}</td>
                 <td>${_esc(r.hora_fin)}</td>
                 <td class="txt">${_esc(r.justificacion)}</td>
@@ -137,10 +265,7 @@ function render() {
     actualizarSel();
 }
 
-function toggleSel(id, on) {
-    if (on) _sel.add(id); else _sel.delete(id);
-    actualizarSel();
-}
+function toggleSel(id, on) { if (on) _sel.add(id); else _sel.delete(id); actualizarSel(); }
 
 function seleccionarTodo(forzar) {
     const todos = _registros.length > 0 && _registros.every(r => _sel.has(r.id));
@@ -153,7 +278,7 @@ function seleccionarTodo(forzar) {
 function actualizarSel() {
     const hrs = _registros.filter(r => _sel.has(r.id)).reduce((s, r) => s + (r.horas_reportadas || 0), 0);
     document.getElementById("adSel").textContent = _sel.size;
-    document.getElementById("adSelHrs").textContent = hrs.toLocaleString("es-CO");
+    document.getElementById("adSelHrs").textContent = _fmtHrs(hrs);
     document.getElementById("btnAprobar").disabled  = _sel.size === 0;
     document.getElementById("btnRechazar").disabled = _sel.size === 0;
     const todos = _registros.length > 0 && _registros.every(r => _sel.has(r.id));
@@ -192,6 +317,65 @@ async function rechazar() {
     const motivo = document.getElementById("rchMotivo").value.trim();
     if (!motivo) { _toast("Indique el motivo del rechazo", "warning"); return; }
     if (await enviar("rechazar", motivo)) cerrarRechazo();
+}
+
+/* ── historial ── */
+async function abrirHistorial(filtro) {
+    _histFiltro = filtro || "aprobadas";
+    document.getElementById("modalHistorial").classList.add("open");
+    document.getElementById("histBody").innerHTML = `<tr><td colspan="10" class="ad-empty">Cargando…</td></tr>`;
+    actualizarTabsHist();
+    const r = await fetch(`/api/he/aprobacion-director/historial?estado=${_histFiltro}`);
+    const d = await r.json();
+    _histData = d.ok ? d.registros : [];
+    renderHistorial();
+}
+
+function cerrarHistorial() { document.getElementById("modalHistorial").classList.remove("open"); }
+
+function filtrarHistorial(filtro) {
+    _histFiltro = filtro;
+    actualizarTabsHist();
+    // recarga desde servidor con el filtro correcto
+    abrirHistorial(filtro);
+}
+
+function actualizarTabsHist() {
+    document.getElementById("tabApro").classList.toggle("active", _histFiltro === "aprobadas");
+    document.getElementById("tabRech").classList.toggle("active", _histFiltro === "rechazadas");
+    document.getElementById("tabTodo").classList.toggle("active", _histFiltro === "");
+}
+
+const _ESTADO_LABEL = {
+    "PENDIENTE": "Pendiente NEO",
+    "CONFORME": "Conforme", "NO CONFORME": "No conforme",
+    "DESCONTADA": "Descontada",
+    "RECHAZADO DIRECTOR": "Rechazado por director",
+};
+
+function renderHistorial() {
+    const body = document.getElementById("histBody");
+    document.getElementById("histConteo").textContent = `${_histData.length} registro(s)`;
+    if (!_histData.length) {
+        body.innerHTML = `<tr><td colspan="10" class="ad-empty">Sin registros en este filtro.</td></tr>`;
+        return;
+    }
+    body.innerHTML = _histData.map(r => {
+        const estadoKey = (r.estado || "").replace(/\s+/g,"\\ ");
+        const label = _ESTADO_LABEL[r.estado] || r.estado || "";
+        return `<tr>
+            <td>${_esc(r.reportado_por)}</td>
+            <td>${_fecha(r.fecha_labor)}</td>
+            <td>${_esc(r.cedula)}</td>
+            <td>${_esc(r.nombre)}</td>
+            <td>${_esc(r.recurso)}</td>
+            <td>${_esc(r.id_concepto)} · ${_esc(r.tipo_he)}</td>
+            <td class="num">${_fmtHrs(r.horas_reportadas)}</td>
+            <td><span class="badge-estado badge-${_esc(r.estado)}">${_esc(label)}</span></td>
+            <td>${_fechaHora(r.fecha_aprob_director || "")}</td>
+            <td class="txt">${_esc(r.obs_director || "")}</td>
+        </tr>`;
+    }).join("");
 }
 
 cargar();

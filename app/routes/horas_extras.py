@@ -1118,6 +1118,74 @@ def he_aprobacion_director():
     )
 
 
+@he_bp.route("/api/he/aprobacion-director/stats")
+@login_required
+def api_he_aprobacion_director_stats():
+    """Tarjetas de resumen para el panel del director."""
+    if not _puede_aprobar_director():
+        return jsonify({"ok": False, "msg": "No autorizado"}), 403
+    # Pendientes
+    pend_q = _query_pend_director(current_user)
+    pend_count = pend_q.count()
+    pend_hrs   = db.session.query(db.func.coalesce(db.func.sum(HoraExtra.horas_reportadas), 0)).filter(
+        HoraExtra.estado == ESTADO_PEND_DIRECTOR,
+        *([HoraExtra.reportado_por_id.in_(
+            [j.coordinador_id for j in HeJerarquia.query.filter_by(director_id=current_user.id).all()] or [-1]
+        )] if current_user.rol.lower() != "admin" else [])
+    ).scalar()
+    # Aprobadas (estado PENDIENTE con aprobado_director_id del director)
+    base_aprobadas = HoraExtra.query.filter(
+        HoraExtra.aprobado_director_id == current_user.id,
+    ) if current_user.rol.lower() != "admin" else HoraExtra.query.filter(
+        HoraExtra.aprobado_director_id.isnot(None)
+    )
+    aprob_q = base_aprobadas.filter(HoraExtra.estado != ESTADO_RECH_DIRECTOR)
+    aprob_count = aprob_q.count()
+    aprob_hrs   = db.session.query(db.func.coalesce(db.func.sum(HoraExtra.horas_reportadas), 0)).filter(
+        HoraExtra.aprobado_director_id == (current_user.id if current_user.rol.lower() != "admin" else HoraExtra.aprobado_director_id),
+        HoraExtra.estado != ESTADO_RECH_DIRECTOR,
+        HoraExtra.aprobado_director_id.isnot(None),
+    ).scalar()
+    # Rechazadas
+    rech_q = HoraExtra.query.filter(HoraExtra.estado == ESTADO_RECH_DIRECTOR)
+    if current_user.rol.lower() != "admin":
+        coord_ids = [j.coordinador_id for j in HeJerarquia.query.filter_by(director_id=current_user.id).all()]
+        rech_q = rech_q.filter(HoraExtra.reportado_por_id.in_(coord_ids or [-1]))
+    rech_count = rech_q.count()
+    return jsonify({
+        "ok": True,
+        "pendientes": pend_count, "pendientes_hrs": float(pend_hrs or 0),
+        "aprobadas":  aprob_count, "aprobadas_hrs": float(aprob_hrs or 0),
+        "rechazadas": rech_count,
+    })
+
+
+@he_bp.route("/api/he/aprobacion-director/historial")
+@login_required
+def api_he_aprobacion_director_historial():
+    """Historial de registros ya aprobados o rechazados por el director."""
+    if not _puede_aprobar_director():
+        return jsonify({"ok": False, "msg": "No autorizado"}), 403
+    estado_filtro = request.args.get("estado", "")  # "aprobadas" | "rechazadas" | ""
+    q = HoraExtra.query.filter(HoraExtra.aprobado_director_id.isnot(None))
+    if current_user.rol.lower() != "admin":
+        coord_ids = [j.coordinador_id for j in HeJerarquia.query.filter_by(director_id=current_user.id).all()]
+        q = q.filter(HoraExtra.reportado_por_id.in_(coord_ids or [-1]))
+    if estado_filtro == "aprobadas":
+        q = q.filter(HoraExtra.estado != ESTADO_RECH_DIRECTOR)
+    elif estado_filtro == "rechazadas":
+        q = q.filter(HoraExtra.estado == ESTADO_RECH_DIRECTOR)
+    registros = q.order_by(HoraExtra.fecha_aprob_director.desc()).limit(500).all()
+    return jsonify({"ok": True, "registros": [
+        {
+            **r.to_dict(),
+            "reportado_por":   r.reportado_por.nombre_completo if r.reportado_por else "",
+            "aprobado_director_nom": r.aprobado_director.nombre_completo if r.aprobado_director else "",
+        }
+        for r in registros
+    ]})
+
+
 @he_bp.route("/api/he/aprobacion-director")
 @login_required
 def api_he_aprobacion_director_list():
