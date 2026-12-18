@@ -264,10 +264,38 @@ body { background:var(--c-bg); }
 .he-cortes-empty p { margin:0; font-size:.82rem; text-align:center; max-width:320px; }
 .row-guardada td.htCore { background: #f0fdf4 !important; }
 .row-guardada td { background: #f0fdf4 !important; }
+
+/* ── barra de navegación HE ── */
+.he-nav { background: #fff; border-bottom: 1px solid #e5e7eb; padding: 0; box-shadow: 0 1px 4px rgba(0,0,0,.04); }
+.he-nav-inner { max-width: 100%; padding: 0 20px; display: flex; align-items: center; gap: 0; overflow-x: auto; }
+.he-nav-link { display: flex; align-items: center; gap: 7px; padding: 13px 18px; font-size: .82rem; font-weight: 600; color: #6b7280; text-decoration: none; white-space: nowrap; border-bottom: 3px solid transparent; margin-bottom: -1px; transition: color .15s, border-color .15s; }
+.he-nav-link:hover { color: #0D3B3E; border-bottom-color: #a7f3d0; }
+.he-nav-link.active { color: #0D3B3E; border-bottom-color: #0D3B3E; font-weight: 700; }
+.he-nav-link i { font-size: .9rem; }
+.he-nav-badge { background: #fbbf24; color: #78350f; border-radius: 20px; padding: 1px 7px; font-size: .65rem; font-weight: 800; }
+.he-nav-sep { width: 1px; height: 20px; background: #e5e7eb; margin: 0 4px; flex-shrink: 0; }
 </style>
 {% endblock %}
 
 {% block content %}
+{% if puede_aprobar_director %}
+<nav class="he-nav">
+    <div class="he-nav-inner">
+        <a href="/horas-extras" class="he-nav-link">
+            <i class="bi bi-grid-3x3-gap"></i> Inicio HE
+        </a>
+        <div class="he-nav-sep"></div>
+        <a href="/coordinador/horas-extras" class="he-nav-link active">
+            <i class="bi bi-pencil-square"></i> Registrar horas
+        </a>
+        <div class="he-nav-sep"></div>
+        <a href="/horas-extras/aprobacion" class="he-nav-link">
+            <i class="bi bi-person-check-fill"></i> Aprobación
+            {% if pend_director > 0 %}<span class="he-nav-badge">{{ pend_director }}</span>{% endif %}
+        </a>
+    </div>
+</nav>
+{% endif %}
 <div class="he-page">
 
     <!-- ── Cabecera con tabs integrados ── -->

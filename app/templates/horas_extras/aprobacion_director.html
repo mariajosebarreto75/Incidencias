@@ -230,10 +230,61 @@ mark { background: #fef08a; color: #713f12; border-radius: 3px; padding: 0 2px; 
 .ad-table-wrap::-webkit-scrollbar, .ad-hist-scroll::-webkit-scrollbar { width: 6px; height: 6px; }
 .ad-table-wrap::-webkit-scrollbar-track, .ad-hist-scroll::-webkit-scrollbar-track { background: #f1f5f9; }
 .ad-table-wrap::-webkit-scrollbar-thumb, .ad-hist-scroll::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 3px; }
+
+/* ── barra de navegación HE ── */
+.he-nav {
+    background: #fff; border-bottom: 1px solid #e5e7eb;
+    padding: 0; margin-bottom: 20px;
+    box-shadow: 0 1px 4px rgba(0,0,0,.04);
+}
+.he-nav-inner {
+    max-width: 1480px; margin: 0 auto; padding: 0 20px;
+    display: flex; align-items: center; gap: 0; overflow-x: auto;
+}
+.he-nav-link {
+    display: flex; align-items: center; gap: 7px;
+    padding: 13px 18px; font-size: .82rem; font-weight: 600;
+    color: #6b7280; text-decoration: none; white-space: nowrap;
+    border-bottom: 3px solid transparent; margin-bottom: -1px;
+    transition: color .15s, border-color .15s;
+}
+.he-nav-link:hover { color: #0D3B3E; border-bottom-color: #a7f3d0; }
+.he-nav-link.active { color: #0D3B3E; border-bottom-color: #0D3B3E; font-weight: 700; }
+.he-nav-link i { font-size: .9rem; }
+.he-nav-badge {
+    background: #fbbf24; color: #78350f; border-radius: 20px;
+    padding: 1px 7px; font-size: .65rem; font-weight: 800;
+}
+.he-nav-sep { width: 1px; height: 20px; background: #e5e7eb; margin: 0 4px; flex-shrink: 0; }
 </style>
 {% endblock %}
 
 {% block content %}
+
+<!-- ── barra de navegación contextual HE ── -->
+<nav class="he-nav">
+    <div class="he-nav-inner">
+        <a href="/horas-extras" class="he-nav-link">
+            <i class="bi bi-grid-3x3-gap"></i> Inicio HE
+        </a>
+        <div class="he-nav-sep"></div>
+        <a href="/coordinador/horas-extras" class="he-nav-link">
+            <i class="bi bi-pencil-square"></i> Registrar horas
+        </a>
+        <div class="he-nav-sep"></div>
+        <a href="/horas-extras/aprobacion" class="he-nav-link active">
+            <i class="bi bi-person-check-fill"></i> Aprobación
+            <span class="he-nav-badge" id="navBadge" style="display:none;"></span>
+        </a>
+        {% if puede_dashboard %}
+        <div class="he-nav-sep"></div>
+        <a href="/he/dashboard" class="he-nav-link">
+            <i class="bi bi-bar-chart-line"></i> Dashboard HE
+        </a>
+        {% endif %}
+    </div>
+</nav>
+
 <div class="ad-wrap">
 
     <!-- ── cabecera ── -->
@@ -503,6 +554,8 @@ async function cargarStats() {
         if (!d.ok) return;
         document.getElementById("statPendCnt").textContent = d.pendientes;
         document.getElementById("statPendHrs").textContent = _fmtHrs(d.pendientes_hrs);
+        const nb = document.getElementById("navBadge");
+        if (nb) { nb.textContent = d.pendientes; nb.style.display = d.pendientes > 0 ? "" : "none"; }
         document.getElementById("statAproCnt").textContent = d.aprobadas;
         document.getElementById("statAproHrs").textContent = _fmtHrs(d.aprobadas_hrs);
         document.getElementById("statRechCnt").textContent = d.rechazadas;

@@ -368,11 +368,14 @@ def he_coordinador():
     ):
         abort(403)
     contratos = _contratos_del_usuario()
+    puede_aprobar = rol in ("director", "admin")
     return render_template(
         "coordinador/horas_extras.html",
         contratos=contratos,
         conceptos=CONCEPTOS_HE,
         title="Horas Extras",
+        puede_aprobar_director=puede_aprobar,
+        pend_director=contar_pend_director(current_user) if puede_aprobar else 0,
     )
 
 
@@ -1111,10 +1114,13 @@ def _puede_aprobar_director():
 def he_aprobacion_director():
     if not _puede_aprobar_director():
         abort(403)
+    rol = current_user.rol.lower()
+    puede_dashboard = rol in ("admin", "gerente") or current_user.tiene_permiso("dashboard_he")
     return render_template(
         "horas_extras/aprobacion_director.html",
         base_template="coordinador/navbarcoor.html",
         title="Aprobar horas extras",
+        puede_dashboard=puede_dashboard,
     )
 
 
